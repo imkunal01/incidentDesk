@@ -4,6 +4,19 @@ Updated at the end of every phase.
 
 ---
 
+## Phase 0 — Setup & Scaffolding (In Progress)
+
+- **Status:** In progress; server/client scaffold and health endpoint have been added.
+- **What was done:**
+  - Added Express/Mongoose server setup, centralized error handling, `/api/health`, and environment examples.
+  - Added a Vite health screen and per-service API/MongoDB health reporting.
+  - Added Winston/Morgan/Chalk request logging; logs route templates rather than raw path values.
+  - Changed startup so the API binds before the initial MongoDB connection attempt, allowing `/api/health` to report degraded service state if MongoDB is unavailable.
+- **Verification:** Client production build passed. In the latest server run, all 4 request-logging tests passed; the health suite remains blocked because its explicit `MONGO_URI_TEST` connection timed out.
+- **Known issues / open decisions:** Rerun server tests. npm install reported two critical dependency advisories; affected packages have not been identified because dependency audit has not been run.
+
+---
+
 ## Documentation Alignment (Pre-Phase 0)
 
 - **Status:** Complete — awaiting explicit approval to start Phase 0 (no code written).

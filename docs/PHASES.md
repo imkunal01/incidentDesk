@@ -12,13 +12,13 @@ Each phase is executed one at a time, stops for user approval, and ends runnable
 - `.gitignore` (excludes `.env`, `node_modules`, `dist`, coverage)
 - `server/.env.example` and `client/.env.example`
 - `server/` Express app (`app.js`, `server.js`), Mongoose connection (`config/db.js`), `AppError`, `asyncHandler`, central `errorHandler` and `notFoundHandler`
-- `GET /api/health` endpoint
+- `GET /api/health` endpoint that actively pings MongoDB and reports API and database status; log both services' health at startup
 - Jest + Supertest configuration + `tests/health.test.js`
 - Minimal `client/` React (Vite) shell calling `GET /api/health` and displaying API/DB status
 
 **Not in this phase:** User model, auth/JWT, seed script, Incident model, timeline, transitions, dashboard, filters, `README.md`.
 
-**Exit check:** Server starts cleanly, `GET /api/health` returns `200`, `health.test.js` passes via Jest + Supertest, and Vite dev server renders health status.
+**Exit check:** Server starts cleanly and logs API/MongoDB health, `GET /api/health` returns `200` when MongoDB is reachable and `503` when it is not, `health.test.js` passes via Jest + Supertest, and Vite dev server renders each service's status.
 
 ---
 
