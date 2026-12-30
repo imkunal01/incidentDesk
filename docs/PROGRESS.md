@@ -4,16 +4,26 @@ Updated at the end of every phase.
 
 ---
 
-## Phase 0 — Setup & Scaffolding (In Progress)
+## Phase 0 — Setup & Scaffolding (Complete)
 
-- **Status:** In progress; server/client scaffold and health endpoint have been added.
+- **Status:** Complete; server/client scaffold and health endpoint have been added and verified.
 - **What was done:**
   - Added Express/Mongoose server setup, centralized error handling, `/api/health`, and environment examples.
   - Added a Vite health screen and per-service API/MongoDB health reporting.
   - Added Winston/Morgan/Chalk request logging; logs route templates rather than raw path values.
   - Changed startup so the API binds before the initial MongoDB connection attempt, allowing `/api/health` to report degraded service state if MongoDB is unavailable.
-- **Verification:** Client production build passed. In the latest server run, all 4 request-logging tests passed; the health suite remains blocked because its explicit `MONGO_URI_TEST` connection timed out.
-- **Known issues / open decisions:** Rerun server tests. npm install reported two critical dependency advisories; affected packages have not been identified because dependency audit has not been run.
+- **Verification:** `cd server && npm test -- --runInBand` passed (2 suites, 7 tests) with the configured `MONGO_URI_TEST`. `cd client && npm run build` passed. `git diff --check` passed.
+- **Known issues / open decisions:** npm initially reported two critical MongoDB driver advisories; Phase 1 upgraded the driver line and the full npm audit now reports 0 vulnerabilities.
+
+---
+
+## Phase 1 — Authentication & Roles (Complete)
+
+- **Status:** Complete; Phase 1 exit checks passed.
+- **What was done:** Added the User model, validated register/login/me endpoints, password hashing, HS256 JWTs with a required 32-byte secret and 24-hour maximum expiry, per-IP auth rate limiting, an idempotent admin seed, and React auth/session screens. Upgraded Mongoose/MongoDB driver to patched versions after the dependency audit.
+- **Verification:** `cd server && npm test -- --runInBand` passed (3 suites, 23 tests). `cd client && npm run build` passed. `npm run seed` succeeded twice against the explicitly selected test database. Headless Edge signup/login/session-restore/logout flow passed. Live auth endpoints throttled after 10 invalid attempts. `npm audit --audit-level=critical` reported 0 vulnerabilities. `git diff --check` passed.
+- **Operational notes:** The limiter uses in-memory per-IP counters; proxy deployments need correct trusted-proxy settings and multiple instances need a shared store. The stateless Bearer UI stores tokens in localStorage, so prevent XSS. The seed command writes to `MONGO_URI`; select its target intentionally.
+- **Next:** Wait for explicit user approval before starting Phase 2.
 
 ---
 

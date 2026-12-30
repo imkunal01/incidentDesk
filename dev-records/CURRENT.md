@@ -10,34 +10,33 @@ Updated: 2026-12-30
 
 ## Current State
 
-- **Active phase:** Phase 0 — Setup & Scaffolding
-- **Phase status:** In progress; not ready to advance.
-- **Active task:** None; the scaffold/handoff implementation task is recorded complete, but Phase 0 exit verification remains blocked.
-- **Completed in this phase:** Express/Mongoose scaffold, centralized errors, API and MongoDB health check, Vite health screen, request logging with Winston/Morgan/Chalk, and development handoff records.
-- **Not completed:** Health integration tests and full Phase 0 exit check.
+- **Active phase:** Phase 1 — Authentication & Roles
+- **Phase status:** Complete. Do not start Phase 2 until the user explicitly approves it.
+- **Active task:** None.
+- **Completed in Phase 0:** Express/Mongoose scaffold, centralized errors, API and MongoDB health check, Vite health screen, request logging with Winston/Morgan/Chalk, and development handoff records.
+- **Completed in Phase 1:** User model, validated register/login/me endpoints, password hashing, engineer/admin authorization, HS256 bearer tokens with required 32-byte secret and 24-hour max expiry, rate-limited auth endpoints, repeatable admin seed, and React signup/login/session restore/logout UI.
 
 ## Verification
 
-- `cd server && npm test -- --runInBand`: request-logging tests passed (4 tests); health test suite did not complete because Jest timed out connecting to `MONGO_URI_TEST`.
-- `cd client && npm run build`: passed earlier in this work.
-- `git diff --check`: passed earlier in this work.
-- `cd server && npm install`: completed; npm reported two critical severity dependency advisories. A detailed dependency audit/remediation has not been done.
+- `cd server && npm test -- --runInBand`: passed; 3 suites and 23 tests with `MONGO_URI_TEST`.
+- `cd client && npm run build`: passed.
+- `npm run seed`: succeeded twice with `MONGO_URI` explicitly set to the test database.
+- Headless Edge UI flow: signup, logout, login, restored session after reload, and logout passed; temporary test user removed.
+- Live `/api/auth/register` and `/api/auth/login` checks: each returned `429` after 10 invalid requests.
+- `npm audit --audit-level=critical`: 0 vulnerabilities after upgrading Mongoose to 9.14.1 (MongoDB driver 7.10.1).
+- `git diff --check`: passed.
 
 ## Blockers and Notes
 
-- Configure a reachable isolated test MongoDB using `MONGO_URI_TEST` in the local server environment; do not put its URI in this file or commit it.
-- The health suite still needs to pass once the test database is reachable.
-- Request logging tests are isolated from the MongoDB test setup and have passed.
+- Admin seeding uses `MONGO_URI`; explicitly select the intended database when running the seed command.
+- Registration/login limiters use an in-memory per-IP store. Production reverse-proxy deployments need correct trusted-proxy configuration; multiple instances need a shared limiter store.
+- The UI stores bearer tokens in `localStorage` as required by the stateless Bearer API design; browser JavaScript can access that token, so continue to prevent XSS.
+- Do not put the `MONGO_URI_TEST` value in this file or commit it.
 - Server startup now starts listening before the first MongoDB connection attempt so `/api/health` can report degraded database health.
-- The user reports that the feature branch was merged and requested deleting local branches except `main`; current branch is `main`. No merge was performed in this session.
-- Deleted the merged CodeZero feature branch locally and from `origin`; retained `main`.
-- At the last status check, local `main` was two commits behind `origin/main`, and `.code0/`, `client/`, `dev-records/`, and `server/` appeared as untracked. These workspace files were left untouched by branch cleanup.
 
 ## Next Steps
 
-1. Finish Phase 0 verification after `MONGO_URI_TEST` is reachable.
-2. Review and resolve the two npm critical advisories after an approved dependency audit.
-3. Update Phase 0's final record and `docs/PROGRESS.md` with verified results, then stop for explicit approval before Phase 1.
+1. Wait for explicit approval before starting Phase 2.
 
 ## Decisions
 
