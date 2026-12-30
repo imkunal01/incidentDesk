@@ -16,11 +16,17 @@ Record **only** things that actually happened. Leave **"What I verified"** blank
 
 ## Entries
 
+### 2026-12-30 — Phase 1 Authentication & Roles
+- **Task:** Complete the approved authentication, roles, seeded-admin, and sign-in UI phase.
+- **How Code0 helped:** Implemented registration/login/current-user APIs, password hashing, bounded HS256 JWTs, auth throttling, role middleware, idempotent admin seeding, and the React auth/session flow. Upgraded Mongoose/MongoDB driver after npm audit findings and updated phase handoff documentation.
+- **What I verified:**
+- **Outcome:** The server suite passed (23 tests), client build passed, seed CLI succeeded twice against the explicitly selected test database, and headless Edge signup/login/session-restore/logout passed. Full npm audit reported 0 vulnerabilities. Phase 1 is complete; Phase 2 awaits explicit approval.
+
 ### 2026-12-30 — Phase 0 Scaffold and Request Logging
 - **Task:** Add the Phase 0 server/client health scaffold, then add structured request logging and cleaned prompt-use notes.
 - **How Code0 helped:** Added the Express/Mongoose health API and React status view; added Winston/Morgan/Chalk logging and redacted URL query strings and path parameters by logging route templates. Added request logger tests, a root `codezero.md`, and updated architecture/progress docs.
 - **What I verified:**
-- **Outcome:** The client production build and `git diff --check` passed. The 4 request-logging tests pass independently. The health suite still times out connecting to `MONGO_URI_TEST`. npm install reported two critical dependency advisories; a detailed audit remains outstanding.
+- **Outcome:** At the initial check, the health suite timed out because `MONGO_URI_TEST` was not reachable. After the test URI was configured, all 7 Phase 0 server tests passed. The later full dependency audit found critical MongoDB driver advisories; Phase 1 upgraded the driver and the audit now reports 0 vulnerabilities.
 
 ### 2026-12-29 — Align Docs with Finalized Data Models & API Decisions
 - **Task:** Read all files in `docs/`, compare against finalized data-model and API decisions, and update docs where they differed without writing code.

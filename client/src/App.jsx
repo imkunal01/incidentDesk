@@ -1,61 +1,58 @@
-import { useEffect, useState } from "react";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
+import ProtectedRoute from "./components/ProtectedRoute.jsx";
+import HomePage from "./pages/HomePage.jsx";
+import LoginPage from "./pages/LoginPage.jsx";
+import SignupPage from "./pages/SignupPage.jsx";
+
+function GuestRoute({ children }) {
+  const { user, isLoading } = useAuth();
+  if (isLoading) {
+    return <p className="page-message">Restoring your session...</p>;
+  }
+  return user ? <Navigate to="/dashboard" replace /> : children;
+}
+
+function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+      <Route
+        path="/login"
+        element={
+          <GuestRoute>
+            <LoginPage />
+          </GuestRoute>
+        }
+      />
+      <Route
+        path="/signup"
+        element={
+          <GuestRoute>
+            <SignupPage />
+          </GuestRoute>
+        }
+      />
+      <Route
+        path="/dashboard"
+        element={
+          <ProtectedRoute>
+            <HomePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+    </Routes>
+  );
+}
 
 function App() {
-  const [health, setHealth] = useState({ state: "checking" });
-  const apiUrl = import.meta.env.VITE_API_URL;
-
-  useEffect(() => {
-    if (!apiUrl) {
-      setHealth({ state: "error", message: "VITE_API_URL is not configured." });
-      return undefined;
-    }
-
-    const controller = new AbortController();
-
-    fetch(`${apiUrl.replace(/\/$/, "")}/health`, { signal: controller.signal })
-      .then(async (response) => {
-        const data = await response.json();
-        if (!response.ok && !data.services) {
-          throw new Error(`Health request failed with status ${response.status}.`);
-        }
-        return data;
-      })
-      .then((data) => setHealth({ state: "ready", data }))
-      .catch((error) => {
-        if (error.name !== "AbortError") {
-          setHealth({ state: "error", message: error.message });
-        }
-      });
-
-    return () => controller.abort();
-  }, [apiUrl]);
-
   return (
-    <main className="health-card">
-      <p className="eyebrow">Incident management</p>
-      <h1>IncidentDesk</h1>
-      <h2>Service health</h2>
-      {health.state === "checking" && <p>Checking API status…</p>}
-      {health.state === "ready" && (
-        <dl>
-          <div>
-            <dt>Overall</dt>
-            <dd>{health.data.status}</dd>
-          </div>
-          {Object.entries(health.data.services).map(([service, status]) => (
-            <div key={service}>
-              <dt>{service === "mongodb" ? "MongoDB" : service.toUpperCase()}</dt>
-              <dd>{status}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {health.state === "error" && (
-        <p role="alert" className="error">
-          {health.message}
-        </p>
-      )}
-    </main>
+    <BrowserRouter>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </BrowserRouter>
   );
 }
 
