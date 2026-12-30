@@ -4,6 +4,8 @@
 
 - Keep backend flow direct and easy to trace: `routes -> controllers -> models`.
 - Centralize error handling in one Express error middleware using a small `AppError` helper.
+- Log each HTTP request with Morgan through Winston, including timestamp, method, path, status, and response duration; use Chalk for colored console output.
+- Do not log request/response bodies, authorization headers, cookies, or credentials.
 - Validate all inputs on the server using small explicit helper functions in `server/src/utils/validate.js` (no unnecessary validation libraries).
 - Use conditional atomic MongoDB `findOneAndUpdate` operations for every status change and reassignment.
 - Use minimal dependencies (no ORM wrappers, no Axios, no UI component libraries, no state-management libraries beyond React Context).
@@ -23,14 +25,15 @@ Frigga Clouds/
 │   ├── src/
 │   │   ├── config/
 │   │   │   └── db.js                # Mongoose connection helper
+│   │   ├── middleware/
+│   │   │   ├── requestLogger.js     # Morgan request metadata through Winston
+│   │   │   ├── auth.js              # requireAuth, requireRole
+│   │   │   └── errorHandler.js      # notFoundHandler, central errorHandler
 │   │   ├── controllers/
 │   │   │   ├── authController.js
 │   │   │   ├── incidentController.js
 │   │   │   ├── userController.js
 │   │   │   └── statsController.js
-│   │   ├── middleware/
-│   │   │   ├── auth.js              # requireAuth, requireRole
-│   │   │   └── errorHandler.js      # notFoundHandler, central errorHandler
 │   │   ├── models/
 │   │   │   ├── User.js
 │   │   │   └── Incident.js
@@ -42,6 +45,7 @@ Frigga Clouds/
 │   │   ├── scripts/
 │   │   │   └── seed.js              # Idempotent admin seed script
 │   │   ├── utils/
+│   │   │   ├── logger.js            # Timestamped, colored Winston logger
 │   │   │   ├── AppError.js
 │   │   │   ├── asyncHandler.js
 │   │   │   └── validate.js
@@ -50,6 +54,7 @@ Frigga Clouds/
 │   ├── tests/
 │   │   ├── setup.js                 # Test DB connect/cleanup/teardown helpers
 │   │   ├── health.test.js
+│   │   ├── requestLogging.test.js
 │   │   ├── auth.test.js
 │   │   ├── incidents.test.js
 │   │   ├── transitions.test.js
@@ -225,7 +230,7 @@ Base path: `/api`. Protected routes require `Authorization: Bearer <token>`.
 
 | Method & Path | Auth | Success | Notes |
 | --- | --- | --- | --- |
-| `GET /api/health` | Public | `200 { status: "ok", db: "connected" \| "disconnected" }` | Liveness/DB status check |
+| `GET /api/health` | Public | `200 { status: "ok", services: { api: "healthy", mongodb: "healthy" } }` | Pings MongoDB; returns `503 { status: "degraded", services: { api: "healthy", mongodb: "unhealthy" } }` when MongoDB is unavailable. Server startup logs health for the API and MongoDB. |
 
 ### Auth (Phase 1)
 
