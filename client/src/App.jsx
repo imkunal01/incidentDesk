@@ -30,32 +30,141 @@ function App() {
     return () => controller.abort();
   }, [apiUrl]);
 
+  const isHealthy =
+    health.state === "ready" && health.data.status === "ok";
+
   return (
-    <main className="health-card">
-      <p className="eyebrow">Incident management</p>
-      <h1>IncidentDesk</h1>
-      <h2>Service health</h2>
-      {health.state === "checking" && <p>Checking API status…</p>}
-      {health.state === "ready" && (
-        <dl>
+    <div className="app-shell">
+      <header className="topbar">
+        <a className="brand" href="/" aria-label="IncidentDesk home">
+          <span className="brand-mark" aria-hidden="true">i</span>
+          <span>incident<span className="brand-accent">desk</span></span>
+        </a>
+        <div className="topbar-context">
+          <span className="context-dot" aria-hidden="true" />
+          System overview
+        </div>
+        <div className="topbar-label">SERVICE STATUS</div>
+      </header>
+
+      <main className="page-content">
+        <div className="page-heading">
           <div>
-            <dt>Overall</dt>
-            <dd>{health.data.status}</dd>
+            <p className="eyebrow">OPERATIONS</p>
+            <h1>Service health</h1>
+            <p className="page-intro">
+              A live overview of the services powering IncidentDesk.
+            </p>
           </div>
-          {Object.entries(health.data.services).map(([service, status]) => (
-            <div key={service}>
-              <dt>{service === "mongodb" ? "MongoDB" : service.toUpperCase()}</dt>
-              <dd>{status}</dd>
+          {health.state === "ready" && (
+            <div
+              className={`overall-status ${isHealthy ? "is-healthy" : "is-degraded"}`}
+              role="status"
+            >
+              <span className="status-indicator" aria-hidden="true" />
+              {isHealthy ? "All systems operational" : "Service degraded"}
             </div>
-          ))}
-        </dl>
-      )}
-      {health.state === "error" && (
-        <p role="alert" className="error">
-          {health.message}
-        </p>
-      )}
-    </main>
+          )}
+        </div>
+
+        {health.state === "checking" && (
+          <section className="overview-card loading-card" aria-live="polite">
+            <div className="loading-indicator" aria-hidden="true" />
+            <div>
+              <h2>Connecting to IncidentDesk</h2>
+              <p>Checking API and database health…</p>
+            </div>
+          </section>
+        )}
+
+        {health.state === "ready" && (
+          <>
+            <section
+              className={`overview-card ${isHealthy ? "overview-healthy" : "overview-degraded"}`}
+              aria-live="polite"
+            >
+              <div className="overview-orbit" aria-hidden="true">
+                <span className="orbit-core" />
+                <span className="orbit-ring orbit-ring-outer" />
+                <span className="orbit-ring orbit-ring-inner" />
+              </div>
+              <div className="overview-copy">
+                <p className="eyebrow">CURRENT SYSTEM STATUS</p>
+                <h2>{isHealthy ? "Everything is running smoothly." : "Some services need attention."}</h2>
+                <p>
+                  {isHealthy
+                    ? "The API and its connected services are responding normally."
+                    : "Review the service details below to see what is affected."}
+                </p>
+              </div>
+              <span className="overview-status-label">
+                {isHealthy ? "OPERATIONAL" : "DEGRADED"}
+              </span>
+            </section>
+
+            <div className="section-heading">
+              <div>
+                <h2>Connected services</h2>
+                <p>Health checks from the IncidentDesk API.</p>
+              </div>
+              <span className="service-count">
+                {Object.keys(health.data.services).length} SERVICES
+              </span>
+            </div>
+            <section className="service-grid" aria-label="Connected service health">
+              {Object.entries(health.data.services).map(([service, status]) => {
+                const healthy = status === "healthy";
+                const serviceName =
+                  service === "mongodb" ? "MongoDB" : service.toUpperCase();
+                return (
+                  <article className="service-card" key={service}>
+                    <div className="service-card-heading">
+                      <span className={`service-icon service-icon-${service}`} aria-hidden="true">
+                        {service === "mongodb" ? "DB" : "API"}
+                      </span>
+                      <span className={`service-badge ${healthy ? "is-healthy" : "is-unhealthy"}`}>
+                        <span className="status-indicator" aria-hidden="true" />
+                        {healthy ? "Healthy" : "Unhealthy"}
+                      </span>
+                    </div>
+                    <h3>{serviceName}</h3>
+                    <p className="service-description">
+                      {service === "mongodb"
+                        ? "Incident data storage"
+                        : "Application programming interface"}
+                    </p>
+                    <div className="service-card-footer">
+                      <span>Service status</span>
+                      <span className={`service-state ${healthy ? "text-healthy" : "text-unhealthy"}`}>
+                        {status}
+                      </span>
+                    </div>
+                  </article>
+                );
+              })}
+            </section>
+          </>
+        )}
+
+        {health.state === "error" && (
+          <section className="error-card" role="alert">
+            <span className="error-icon" aria-hidden="true">!</span>
+            <div>
+              <h2>Unable to load service health</h2>
+              <p>{health.message}</p>
+              <p className="error-hint">
+                Check that the API is running and the client API URL is configured.
+              </p>
+            </div>
+          </section>
+        )}
+
+        <footer className="page-footer">
+          <span><span className="footer-mark" aria-hidden="true">i</span> IncidentDesk</span>
+          <span>Service health overview</span>
+        </footer>
+      </main>
+    </div>
   );
 }
 
