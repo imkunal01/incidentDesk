@@ -27,6 +27,16 @@ Updated at the end of every phase.
 
 ---
 
+## Phase 2 — Incident Create, List & View (Complete)
+
+- **Status:** Complete; Phase 2 exit checks passed.
+- **What was done:** Added the Incident Mongoose model and phase-2 indexes, validated create incident input and ObjectIds, protected create/list/detail API routes, and population of incident reporter/assignee. Added the React layout, status/severity badges, create form, newest-first incident list, and read-only incident detail view.
+- **Verification:** `cd server && npm test -- --runInBand` passed (4 suites, 28 tests). `cd client && npm run build` passed. `git diff --check` passed.
+- **Scope boundary:** No timeline entries/actions, reassignment, filters, or dashboard metrics were added in this phase.
+- **Next:** Wait for explicit user approval before starting Phase 3.
+
+---
+
 ## Documentation Alignment (Pre-Phase 0)
 
 - **Status:** Complete — awaiting explicit approval to start Phase 0 (no code written).

@@ -1,6 +1,6 @@
 # Current Development Handoff
 
-Updated: 2026-12-30
+Updated: 2026-12-31
 
 ## Project
 
@@ -10,15 +10,16 @@ Updated: 2026-12-30
 
 ## Current State
 
-- **Active phase:** Phase 1 — Authentication & Roles
-- **Phase status:** Complete. Do not start Phase 2 until the user explicitly approves it.
+- **Active phase:** Phase 2 — Incident Core
+- **Phase status:** Complete. Do not start Phase 3 until the user explicitly approves it.
 - **Active task:** None.
 - **Completed in Phase 0:** Express/Mongoose scaffold, centralized errors, API and MongoDB health check, Vite health screen, request logging with Winston/Morgan/Chalk, and development handoff records.
 - **Completed in Phase 1:** User model, validated register/login/me endpoints, password hashing, engineer/admin authorization, HS256 bearer tokens with required 32-byte secret and 24-hour max expiry, rate-limited auth endpoints, repeatable admin seed, and React signup/login/session restore/logout UI.
+- **Completed in Phase 2:** Incident model with core fields and indexes, protected create/list/detail APIs, incident and ObjectId validation, React layout and navigation, status/severity badges, create/list/detail pages, and incident API tests.
 
 ## Verification
 
-- `cd server && npm test -- --runInBand`: passed; 3 suites and 23 tests with `MONGO_URI_TEST`.
+- `cd server && npm test -- --runInBand`: passed; 4 suites and 28 tests with `MONGO_URI_TEST`.
 - `cd client && npm run build`: passed.
 - `npm run seed`: succeeded twice with `MONGO_URI` explicitly set to the test database.
 - Headless Edge UI flow: signup, logout, login, restored session after reload, and logout passed; temporary test user removed.
@@ -36,7 +37,7 @@ Updated: 2026-12-30
 
 ## Next Steps
 
-1. Wait for explicit approval before starting Phase 2.
+1. Wait for explicit approval before starting Phase 3.
 
 ## Decisions
 

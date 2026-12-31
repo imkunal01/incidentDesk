@@ -16,6 +16,12 @@ Record **only** things that actually happened. Leave **"What I verified"** blank
 
 ## Entries
 
+### 2026-12-31 — Phase 2 Incident Core
+- **Task:** Complete the approved incident create, list, and detail phase.
+- **How Code0 helped:** Added the core Incident model, validation, protected incident routes/controller, and React layout/list/create/detail screens. Added incident API tests and updated phase handoff records.
+- **What I verified:**
+- **Outcome:** The server suite passed (28 tests), the client production build passed, and `git diff --check` passed. Phase 2 is complete; Phase 3 awaits explicit approval.
+
 ### 2026-12-30 — Phase 1 Authentication & Roles
 - **Task:** Complete the approved authentication, roles, seeded-admin, and sign-in UI phase.
 - **How Code0 helped:** Implemented registration/login/current-user APIs, password hashing, bounded HS256 JWTs, auth throttling, role middleware, idempotent admin seeding, and the React auth/session flow. Upgraded Mongoose/MongoDB driver after npm audit findings and updated phase handoff documentation.

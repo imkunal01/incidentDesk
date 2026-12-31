@@ -50,4 +50,38 @@ function validateLoginInput(body) {
   return { email, password };
 }
 
-module.exports = { validateLoginInput, validateRegisterInput };
+function validateIncidentInput(body) {
+  const details = [];
+  const title = typeof body?.title === "string" ? body.title.trim() : "";
+  const service = typeof body?.service === "string" ? body.service.trim() : "";
+  const severity = typeof body?.severity === "string" ? body.severity : "";
+  const description =
+    typeof body?.description === "string" ? body.description.trim() : "";
+
+  if (!title || title.length > 120) {
+    details.push({ field: "title", message: "Must be between 1 and 120 characters." });
+  }
+  if (!service || service.length > 80) {
+    details.push({ field: "service", message: "Must be between 1 and 80 characters." });
+  }
+  if (!["SEV1", "SEV2", "SEV3"].includes(severity)) {
+    details.push({ field: "severity", message: "Must be SEV1, SEV2, or SEV3." });
+  }
+  if (!description || description.length > 2000) {
+    details.push({
+      field: "description",
+      message: "Must be between 1 and 2000 characters.",
+    });
+  }
+  if (details.length) {
+    invalid(details);
+  }
+
+  return { title, service, severity, description };
+}
+
+module.exports = {
+  validateIncidentInput,
+  validateLoginInput,
+  validateRegisterInput,
+};

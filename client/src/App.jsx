@@ -1,22 +1,24 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
-import HomePage from "./pages/HomePage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import SignupPage from "./pages/SignupPage.jsx";
+import IncidentListPage from "./pages/IncidentListPage.jsx";
+import CreateIncidentPage from "./pages/CreateIncidentPage.jsx";
+import IncidentDetailPage from "./pages/IncidentDetailPage.jsx";
 
 function GuestRoute({ children }) {
   const { user, isLoading } = useAuth();
   if (isLoading) {
     return <p className="page-message">Restoring your session...</p>;
   }
-  return user ? <Navigate to="/dashboard" replace /> : children;
+  return user ? <Navigate to="/incidents" replace /> : children;
 }
 
 function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/" element={<Navigate to="/incidents" replace />} />
       <Route
         path="/login"
         element={
@@ -33,11 +35,28 @@ function AppRoutes() {
           </GuestRoute>
         }
       />
+      <Route path="/dashboard" element={<Navigate to="/incidents" replace />} />
       <Route
-        path="/dashboard"
+        path="/incidents"
         element={
           <ProtectedRoute>
-            <HomePage />
+            <IncidentListPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/incidents/new"
+        element={
+          <ProtectedRoute>
+            <CreateIncidentPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/incidents/:id"
+        element={
+          <ProtectedRoute>
+            <IncidentDetailPage />
           </ProtectedRoute>
         }
       />
