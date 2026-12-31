@@ -6,19 +6,20 @@ import SignupPage from "./pages/SignupPage.jsx";
 import IncidentListPage from "./pages/IncidentListPage.jsx";
 import CreateIncidentPage from "./pages/CreateIncidentPage.jsx";
 import IncidentDetailPage from "./pages/IncidentDetailPage.jsx";
+import DashboardPage from "./pages/DashboardPage.jsx";
 
 function GuestRoute({ children }) {
   const { user, isLoading } = useAuth();
   if (isLoading) {
     return <p className="page-message">Restoring your session...</p>;
   }
-  return user ? <Navigate to="/incidents" replace /> : children;
+  return user ? <Navigate to="/dashboard" replace /> : children;
 }
 
 function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/incidents" replace />} />
+      <Route path="/" element={<Navigate to="/dashboard" replace />} />
       <Route
         path="/login"
         element={
@@ -35,7 +36,14 @@ function AppRoutes() {
           </GuestRoute>
         }
       />
-      <Route path="/dashboard" element={<Navigate to="/incidents" replace />} />
+      <Route
+        path="/dashboard"
+        element={
+          <ProtectedRoute>
+            <DashboardPage />
+          </ProtectedRoute>
+        }
+      />
       <Route
         path="/incidents"
         element={

@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const AppError = require("./AppError");
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -80,7 +81,66 @@ function validateIncidentInput(body) {
   return { title, service, severity, description };
 }
 
+function validateAssigneeInput(body) {
+  const assigneeId =
+    typeof body?.assigneeId === "string" ? body.assigneeId.trim() : "";
+
+  if (!mongoose.isValidObjectId(assigneeId)) {
+    invalid([
+      {
+        field: "assigneeId",
+        message: "Must be a valid user ID.",
+      },
+    ]);
+  }
+
+  return { assigneeId };
+}
+
+function validateIncidentFilters(query, allowedFields = ["status", "severity", "service"]) {
+  const details = [];
+  const filters = {};
+  const allowed = new Set(allowedFields);
+
+  for (const field of Object.keys(query || {})) {
+    if (!allowed.has(field)) {
+      details.push({ field, message: "This filter is not supported." });
+    }
+  }
+
+  for (const field of allowedFields) {
+    if (query?.[field] === undefined) {
+      continue;
+    }
+    if (typeof query[field] !== "string") {
+      details.push({ field, message: "Must be provided once as a string." });
+      continue;
+    }
+
+    const value = query[field].trim();
+    if (!value) {
+      details.push({ field, message: "Must not be empty." });
+    } else if (field === "status" && !["Open", "Acknowledged", "Resolved"].includes(value)) {
+      details.push({ field, message: "Must be Open, Acknowledged, or Resolved." });
+    } else if (field === "severity" && !["SEV1", "SEV2", "SEV3"].includes(value)) {
+      details.push({ field, message: "Must be SEV1, SEV2, or SEV3." });
+    } else if (field === "service" && value.length > 80) {
+      details.push({ field, message: "Must be at most 80 characters." });
+    } else {
+      filters[field] = value;
+    }
+  }
+
+  if (details.length) {
+    invalid(details);
+  }
+
+  return filters;
+}
+
 module.exports = {
+  validateAssigneeInput,
+  validateIncidentFilters,
   validateIncidentInput,
   validateLoginInput,
   validateRegisterInput,

@@ -7,6 +7,8 @@ const requestLogger = require("./middleware/requestLogger");
 const authRoutes = require("./routes/authRoutes");
 const healthRoutes = require("./routes/healthRoutes");
 const incidentRoutes = require("./routes/incidentRoutes");
+const statsRoutes = require("./routes/statsRoutes");
+const userRoutes = require("./routes/userRoutes");
 
 const app = express();
 
@@ -16,6 +18,8 @@ app.use(express.json());
 app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/incidents", incidentRoutes);
+app.use("/api/stats", statsRoutes);
+app.use("/api/users", userRoutes);
 app.use(notFoundHandler);
 app.use(errorHandler);
 

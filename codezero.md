@@ -5,6 +5,12 @@ This file keeps a concise record of substantive requests and how CodeZero was us
 ## 2026-12-31
 
 - **Phase 2 incident core:** Implemented the approved create, list, and detail incident flow across the Express API and React client. Added the Incident model, validation, protected endpoints, layout/navigation, badges, and core incident tests.
+- **Verified:** Server tests passed with 4 suites and 28 tests, the client production build passed, and `git diff --check` passed. No separate manual UI or database verification was reported.
+- **Phase 4 dashboard and filtering:** Implemented the approved status/severity/service filters, stats aggregation, dashboard metrics, and filtered incident views. The full server suite passed (6 suites, 45 tests), the client production build passed, and `git diff --check` passed.
+- **Token usage workflow:** Asked whether phase-by-phase execution was optimal for token usage. Discussed replacing repeated full-document and full-codebase rereads with compact handoffs based on `CURRENT.md`, the prior phase record, active phase scope, relevant architecture/API sections, and directly related code.
+- **Future phase preference:** Requested that future phases stop asking about routine file changes and ask only for potentially high-impact terminal scripts. Updated `docs/RULES.md`, `dev-records/README.md`, and the project diary to preserve this workflow.
+- **Phase 4 dashboard and filtering:** Implemented the approved status/severity/service filters, stats aggregation, dashboard metrics, and filtered incident views. The full server suite passed (6 suites, 45 tests), the client production build passed, and `git diff --check` passed.
+- **Log request:** Requested that this substantive chat history, including the token-consumption discussion and verification results, be recorded in cleaned form.
 
 ## 2026-12-30
 

@@ -4,7 +4,7 @@ These rules apply to every task and phase of this project.
 
 ## Working Rules
 
-1. **Read all docs first:** Read every file in `docs/` before starting any task.
+1. **Compact phase handoff:** At phase boundaries, read `dev-records/CURRENT.md`, the previous phase record, the active phase scope in `docs/PHASES.md`, relevant architecture/model/API sections, and only directly related code. Do not reread unrelated project documentation or the full codebase.
 2. **One phase at a time:** Work on one phase only (see [PHASES.md](./PHASES.md)). Stop after completing it and wait for explicit user approval before starting the next phase.
 3. **Plan before editing:** Show a short plan before creating or editing files.
 4. **Simple architecture:** Keep server code simple: `routes -> controllers -> models`. Avoid unnecessary layers and unnecessary libraries.

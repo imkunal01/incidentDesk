@@ -15,7 +15,7 @@ Provide a runnable Express/Mongoose and React/Vite skeleton, database-aware heal
 
 ## Verification
 
-- `cd server && npm test -- --runInBand`: passed; 2 suites and 7 tests, including the health tests. `MONGO_URI_TEST` was reachable.
+- `cd server && npm test -- --runInBand`: passed; later full-suite verification covered Phase 0 health tests and request logging (6 suites, 45 tests). `MONGO_URI_TEST` was reachable for that run.
 - `cd client && npm run build`: passed earlier in this work.
 - `git diff --check`: passed earlier in this work.
 - `cd server && npm install`: succeeded; npm initially reported 2 critical severity dependency advisories. Phase 1 upgraded Mongoose/MongoDB driver; the full audit now reports 0 vulnerabilities.

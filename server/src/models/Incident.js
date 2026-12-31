@@ -1,5 +1,22 @@
 const mongoose = require("mongoose");
 
+const timelineEntrySchema = new mongoose.Schema(
+  {
+    action: {
+      type: String,
+      enum: ["created", "acknowledged", "reassigned", "resolved"],
+      required: true,
+    },
+    by: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    at: { type: Date, default: Date.now, required: true },
+  },
+  { _id: true },
+);
+
 const incidentSchema = new mongoose.Schema(
   {
     title: {
@@ -43,6 +60,7 @@ const incidentSchema = new mongoose.Schema(
     },
     acknowledgedAt: { type: Date, default: null },
     resolvedAt: { type: Date, default: null },
+    timeline: { type: [timelineEntrySchema], default: [] },
   },
   { timestamps: true },
 );
