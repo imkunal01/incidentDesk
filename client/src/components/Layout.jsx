@@ -7,10 +7,11 @@ function Layout({ children }) {
   return (
     <div className="app-shell">
       <header className="app-header">
-        <Link className="brand" to="/incidents">
+        <Link className="brand" to="/dashboard">
           IncidentDesk
         </Link>
         <nav className="app-nav" aria-label="Primary navigation">
+          <NavLink to="/dashboard">Dashboard</NavLink>
           <NavLink to="/incidents">Incidents</NavLink>
           <NavLink to="/incidents/new">Create</NavLink>
         </nav>

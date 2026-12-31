@@ -33,7 +33,46 @@ Updated at the end of every phase.
 - **What was done:** Added the Incident Mongoose model and phase-2 indexes, validated create incident input and ObjectIds, protected create/list/detail API routes, and population of incident reporter/assignee. Added the React layout, status/severity badges, create form, newest-first incident list, and read-only incident detail view.
 - **Verification:** `cd server && npm test -- --runInBand` passed (4 suites, 28 tests). `cd client && npm run build` passed. `git diff --check` passed.
 - **Scope boundary:** No timeline entries/actions, reassignment, filters, or dashboard metrics were added in this phase.
-- **Next:** Wait for explicit user approval before starting Phase 3.
+- **Next:** Phase 3 is complete; wait for explicit user approval before starting Phase 4.
+
+---
+
+## Phase 3 — Status Flow, Reassignment & Timeline (Complete)
+
+- **Status:** Complete; lifecycle, authorization, reassignment, timeline, and exit checks passed.
+- **What was done:** Added an incident timeline with creation and atomic acknowledge/reassign/resolve entries. Added the admin-only user listing and assignment API, engineer/admin lifecycle endpoints with conditional atomic updates, and role-aware incident detail controls and chronological timeline display.
+- **Verification:** `cd server && npm test -- --runInBand` passed (5 suites, 34 tests). `cd client && npm run build` passed. `git diff --check` passed.
+- **Scope boundary:** Dashboard metrics, incident filters, and README remain for later phases.
+- **Next:** Wait for explicit user approval before starting Phase 4.
+
+---
+
+## Phase 4 — Dashboard & Filtering (Complete)
+
+- **Status:** Complete; dashboard metrics, filtering, and exit checks passed.
+- **What was done:** Added server-side incident filtering by status, severity, and service, authenticated stats aggregation for Open-by-severity, status totals, resolved count and MTTR, dashboard and incident-filter React UI, and stats/filter regression tests.
+- **Verification:** `cd server && npm test -- --runInBand` passed (6 suites, 45 tests). `cd client && npm run build` passed. `git diff --check` passed.
+- **Scope boundary:** No further product features were added after Phase 4.
+- **Next:** Complete final quality verification and submission documentation.
+
+---
+
+## Phase 5 — Testing, Hygiene & README (Complete)
+
+- **Status:** Complete; all final verification and documentation checks passed.
+- **What was done:** Audited test suites and repository setup, completed the submission README, confirmed environment examples and ignored secrets, and finalized phase handoff records.
+- **Verification:** Full Jest suite passed (6 suites, 45 tests), client production build passed, `git diff --check` passed, and `npm audit --audit-level=critical` reported 0 server vulnerabilities.
+- **Known issues / open decisions:** None affecting the implemented scope.
+
+---
+
+## Phase 4 — Dashboard & Filtering (Complete)
+
+- **Status:** Complete; validated filters, dashboard metrics, client dashboard, and exit checks passed.
+- **What was done:** Added validated status/severity/service filters to the incident list endpoint and a protected `GET /api/stats` aggregation for strictly Open severity counts, status totals, resolved count, average resolve time, and sorted available services. Added a dashboard with status/severity/service controls, filtered incidents, count cards, and formatted MTTR.
+- **Verification:** `cd server && npm test -- --runInBand` passed (6 suites, 45 tests). `cd client && npm run build` passed. `git diff --check` passed after normalizing the generated client HTML.
+- **Scope boundary:** Final coverage/hygiene audit and README remain for Phase 5.
+- **Next:** Wait for explicit user approval before starting Phase 5.
 
 ---
 

@@ -1,19 +1,41 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest } from "../api/client.js";
+import IncidentFilters from "../components/IncidentFilters.jsx";
+import IncidentResults from "../components/IncidentResults.jsx";
 import Layout from "../components/Layout.jsx";
-import StatusBadge from "../components/StatusBadge.jsx";
+
+const EMPTY_FILTERS = { status: "", severity: "", service: "" };
+
+function queryString(filters) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value) params.set(key, value);
+  }
+  const query = params.toString();
+  return query ? `?${query}` : "";
+}
 
 function IncidentListPage() {
   const [incidents, setIncidents] = useState([]);
+  const [services, setServices] = useState([]);
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
-    apiRequest("/incidents")
-      .then(({ incidents: records }) => {
-        if (active) setIncidents(records);
+    setIsLoading(true);
+    setError("");
+
+    Promise.all([
+      apiRequest(`/incidents${queryString(filters)}`),
+      apiRequest("/stats"),
+    ])
+      .then(([incidentData, statsData]) => {
+        if (!active) return;
+        setIncidents(incidentData.incidents);
+        setServices(statsData.stats.services);
       })
       .catch((requestError) => {
         if (active) setError(requestError.message);
@@ -21,10 +43,15 @@ function IncidentListPage() {
       .finally(() => {
         if (active) setIsLoading(false);
       });
+
     return () => {
       active = false;
     };
-  }, []);
+  }, [filters]);
+
+  function changeFilter(field, value) {
+    setFilters((current) => ({ ...current, [field]: value }));
+  }
 
   return (
     <Layout>
@@ -38,31 +65,14 @@ function IncidentListPage() {
             Create incident
           </Link>
         </div>
-        {isLoading && <p className="page-message">Loading incidents...</p>}
+        <IncidentFilters
+          filters={filters}
+          services={services}
+          onChange={changeFilter}
+          onClear={() => setFilters(EMPTY_FILTERS)}
+        />
         {error && <p className="error">{error}</p>}
-        {!isLoading && !error && incidents.length === 0 && (
-          <p className="page-message">No incidents have been created.</p>
-        )}
-        {incidents.length > 0 && (
-          <div className="incident-list">
-            {incidents.map((incident) => (
-              <Link
-                className="incident-row"
-                key={incident.id}
-                to={`/incidents/${incident.id}`}
-              >
-                <div>
-                  <h2>{incident.title}</h2>
-                  <p>{incident.service}</p>
-                </div>
-                <div className="badge-row">
-                  <StatusBadge severity={incident.severity} />
-                  <StatusBadge status={incident.status} />
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
+        <IncidentResults incidents={incidents} isLoading={isLoading} />
       </section>
     </Layout>
   );
