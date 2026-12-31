@@ -3,8 +3,18 @@ require("dotenv").config();
 const app = require("./app");
 const { connectDB } = require("./config/db");
 const logger = require("./utils/logger");
+const { getExpiresIn, getSecret } = require("./utils/jwt");
 
 function startServer() {
+  try {
+    getSecret();
+    getExpiresIn();
+  } catch (error) {
+    logger.error(error.message);
+    process.exitCode = 1;
+    return undefined;
+  }
+
   const port = process.env.PORT || 5000;
   const server = app.listen(port);
 

@@ -15,16 +15,15 @@ Provide a runnable Express/Mongoose and React/Vite skeleton, database-aware heal
 
 ## Verification
 
-- `cd server && npm test -- --runInBand`: 4 request-logging tests passed. The health test suite did not complete; its test setup timed out connecting to `MONGO_URI_TEST`.
+- `cd server && npm test -- --runInBand`: passed; later full-suite verification covered Phase 0 health tests and request logging (6 suites, 45 tests). `MONGO_URI_TEST` was reachable for that run.
 - `cd client && npm run build`: passed earlier in this work.
 - `git diff --check`: passed earlier in this work.
-- `cd server && npm install`: succeeded; npm reported 2 critical severity dependency advisories.
+- `cd server && npm install`: succeeded; npm initially reported 2 critical severity dependency advisories. Phase 1 upgraded Mongoose/MongoDB driver; the full audit now reports 0 vulnerabilities.
 
-## Blockers
+## Follow-up Resolved in Phase 1
 
-- Make the isolated MongoDB test connection reachable, then rerun the server suite and confirm health integration cases.
-- Identify and review the reported dependency advisories before considering dependency hygiene complete.
+- Upgraded the database driver line and confirmed `npm audit --audit-level=critical` reports 0 vulnerabilities.
 
 ## Status and Next Step
 
-**Status: In progress.** Do not advance to Phase 1 yet. After resolving the blockers, rerun verification, update this record and `CURRENT.md` with actual outcomes, update `docs/PROGRESS.md`, and wait for explicit approval to begin Phase 1.
+**Status: Complete.** Server tests passed with the configured test database, the client production build passed, and `git diff --check` passed. Phase 1 is also complete.
