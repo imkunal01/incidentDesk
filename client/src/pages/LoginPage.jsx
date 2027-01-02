@@ -253,7 +253,7 @@ export default function LoginPage() {
                   <button
                     key={account.role}
                     type="button"
-                    className="demo-btn"
+                    className={`demo-btn demo-btn-${account.role}`}
                     disabled={busy}
                     onClick={() => handleDemoLogin(account)}
                   >

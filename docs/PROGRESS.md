@@ -4,6 +4,19 @@ Updated at the end of every phase.
 
 ---
 
+## UI Bug Fixes & UX Polish Pass (Complete)
+
+- **Status:** Complete (2027-01-02).
+- **What was done:**
+  - Added `ScrollToTop` on route changes (`client/src/App.jsx`), `Escape`-to-close mobile drawer, active `/incidents` sidebar highlight on detail views, and `INC-XXXXX` short-ID breadcrumbs (`client/src/components/Layout.jsx`).
+  - Fixed the misleading Command Center subtitle count when KPI filters are active, made `Open SEV1`/`SEV2`/`SEV3` KPI tiles clickable filters with smooth scroll to the queue, and fixed the confusing `Open` button label on resolved/acknowledged rows (now `View →`) in `DashboardPage.jsx` and `IncidentListPage.jsx`.
+  - Added role-awareness ownership tags (`Yours`, `Admin override`, `Read-only`), quick **`Resolve`** action buttons on `Acknowledged` rows and Kanban cards for permitted users, `Resolved in Xm` duration chips on resolved Kanban cards, search clear (`×`) buttons, and `.is-refetching` opacity feedback.
+  - Added `autoFocus` and `Ctrl+Enter`/`⌘+Enter` submit shortcut on `CreateIncidentPage.jsx`, connected horizontal progress lines between lifecycle stepper nodes and dismissible/auto-hiding action banners on `IncidentDetailPage.jsx`, and role-tinted Quick Demo Access cards on `LoginPage.jsx`.
+  - Refined ambient background gradients, stacked card elevation, KPI hover tints, subtle pulsing dot on `Open` badges, and responsive toolbar wrapping at medium/mobile widths in `client/src/index.css`.
+- **Verification:** `cd client && npm run build` succeeded cleanly (`54` modules transformed). Interactive browser screenshot check was not performed (Chrome remote debugging unavailable).
+
+---
+
 ## Render + Vercel Deployment Configuration (Complete)
 
 - **Status:** Complete (2027-01-02).

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client.js";
 import Avatar from "../components/Avatar.jsx";
@@ -12,9 +12,11 @@ import {
   IconPlus,
   IconRefresh,
   IconSearch,
+  IconX,
   IconZap,
 } from "../components/Icons.jsx";
 import { SeverityBadge, StatusBadge } from "../components/StatusBadge.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
 import {
   formatDuration,
   formatRelativeTime,
@@ -31,6 +33,9 @@ function buildQuery(params) {
 }
 
 export default function DashboardPage() {
+  const { user } = useAuth();
+  const queueRef = useRef(null);
+
   const [statusFilter, setStatusFilter] = useState("");
   const [severityFilter, setSeverityFilter] = useState("");
   const [serviceFilter, setServiceFilter] = useState("");
@@ -137,6 +142,21 @@ export default function DashboardPage() {
     total > 0 ? Math.round((value / total) * 100) : 0;
 
   const maxSvcCount = serviceBreakdown.length ? serviceBreakdown[0][1] : 1;
+  const openServiceCount = useMemo(
+    () => new Set(openAll.map((inc) => inc.service)).size,
+    [openAll],
+  );
+
+  function toggleSeverityKpi(sev) {
+    if (statusFilter === "Open" && severityFilter === sev) {
+      setStatusFilter("");
+      setSeverityFilter("");
+    } else {
+      setStatusFilter("Open");
+      setSeverityFilter(sev);
+      queueRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
 
   function clearFilters() {
     setStatusFilter("");
@@ -153,9 +173,9 @@ export default function DashboardPage() {
           <h1>Operational overview</h1>
           <p className="page-subtitle">
             {stats
-              ? totalOpen === 0
+              ? openAll.length === 0
                 ? "All clear — no open incidents awaiting triage."
-                : `${totalOpen} open incident${totalOpen === 1 ? "" : "s"} across ${serviceBreakdown.length || 1} service${serviceBreakdown.length === 1 ? "" : "s"}.`
+                : `${openAll.length} open incident${openAll.length === 1 ? "" : "s"} across ${openServiceCount} service${openServiceCount === 1 ? "" : "s"}${severityFilter || serviceFilter ? " · KPIs filtered" : ""}.`
               : "Live incident metrics, severity breakdown, and triage queue."}
           </p>
         </div>
@@ -194,6 +214,7 @@ export default function DashboardPage() {
             onClick={() => {
               setStatusFilter("Open");
               setSeverityFilter("SEV1");
+              queueRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
             }}
           >
             <span>Triage SEV1</span>
@@ -209,7 +230,11 @@ export default function DashboardPage() {
       )}
 
       <section className="kpi-bento" aria-label="Incident key metrics">
-        <article className="card kpi-tile kpi-tile-sev1">
+        <button
+          type="button"
+          className={`card kpi-tile kpi-tile-btn kpi-tile-sev1${statusFilter === "Open" && severityFilter === "SEV1" ? " is-selected" : ""}`}
+          onClick={() => toggleSeverityKpi("SEV1")}
+        >
           <div className="kpi-tile-head">
             <span className="kpi-tile-label">Open SEV1</span>
             <span className="kpi-icon kpi-icon-sev1">
@@ -232,9 +257,13 @@ export default function DashboardPage() {
               ? `${pct(stats.openBySeverity.SEV1, totalOpen)}% of open queue`
               : "Loading…"}
           </p>
-        </article>
+        </button>
 
-        <article className="card kpi-tile kpi-tile-sev2">
+        <button
+          type="button"
+          className={`card kpi-tile kpi-tile-btn kpi-tile-sev2${statusFilter === "Open" && severityFilter === "SEV2" ? " is-selected" : ""}`}
+          onClick={() => toggleSeverityKpi("SEV2")}
+        >
           <div className="kpi-tile-head">
             <span className="kpi-tile-label">Open SEV2</span>
             <span className="kpi-icon kpi-icon-sev2">
@@ -257,9 +286,13 @@ export default function DashboardPage() {
               ? `${pct(stats.openBySeverity.SEV2, totalOpen)}% of open queue`
               : "Loading…"}
           </p>
-        </article>
+        </button>
 
-        <article className="card kpi-tile kpi-tile-sev3">
+        <button
+          type="button"
+          className={`card kpi-tile kpi-tile-btn kpi-tile-sev3${statusFilter === "Open" && severityFilter === "SEV3" ? " is-selected" : ""}`}
+          onClick={() => toggleSeverityKpi("SEV3")}
+        >
           <div className="kpi-tile-head">
             <span className="kpi-tile-label">Open SEV3</span>
             <span className="kpi-icon kpi-icon-sev3">
@@ -282,7 +315,7 @@ export default function DashboardPage() {
               ? `${pct(stats.openBySeverity.SEV3, totalOpen)}% of open queue`
               : "Loading…"}
           </p>
-        </article>
+        </button>
 
         <article className="card kpi-tile kpi-tile-mttr">
           <div className="kpi-tile-head">
@@ -440,7 +473,11 @@ export default function DashboardPage() {
         </article>
       </section>
 
-      <section className="card queue-card" aria-label="Incident feed">
+      <section
+        ref={queueRef}
+        className={`card queue-card${loading && visibleIncidents.length > 0 ? " is-refetching" : ""}`}
+        aria-label="Incident feed"
+      >
         <div className="queue-top">
           <div className="segmented" role="tablist" aria-label="Filter by status">
             {[
@@ -473,6 +510,16 @@ export default function DashboardPage() {
                 placeholder="Search title, ID, service…"
                 aria-label="Search incidents"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  className="search-clear"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Clear search"
+                >
+                  <IconX size={13} />
+                </button>
+              )}
             </div>
 
             <select
@@ -554,6 +601,13 @@ export default function DashboardPage() {
                     <span className="row-id mono">{shortId(inc.id)}</span>
                     <SeverityBadge severity={inc.severity} />
                     <span className="service-chip mono">{inc.service}</span>
+                    {inc.status === "Acknowledged" &&
+                      user &&
+                      (inc.assignee?.id === user.id ? (
+                        <span className="ownership-tag is-mine">Yours</span>
+                      ) : user.role === "admin" ? (
+                        <span className="ownership-tag is-admin">Admin override</span>
+                      ) : null)}
                   </div>
                   <Link className="row-title" to={`/incidents/${inc.id}`}>
                     {inc.title}
@@ -589,7 +643,8 @@ export default function DashboardPage() {
                       className="btn btn-ghost btn-xs row-open-link"
                       to={`/incidents/${inc.id}`}
                     >
-                      Open
+                      <span>View</span>
+                      <IconArrowRight size={12} />
                     </Link>
                   )}
                 </div>

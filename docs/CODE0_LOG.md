@@ -12,6 +12,20 @@ All roadmap phases (0–5), the Incident Command Workbench UI refresh, and the f
 
 ## Recorded work
 
+### 2027-01-02 — UI bug fixes and UX/visual polish pass (Antigravity)
+
+- **Tool:** Antigravity (not Code0).
+- **Task:** Fix UI/UX bugs across navigation, filters, labels, and role clarity, and elevate the overall visual polish without adding dependencies or changing the backend API.
+- **What was done:**
+  - `App.jsx`: Added `ScrollToTop` on route transitions.
+  - `Layout.jsx`: Added `Escape` key handler for the mobile drawer, kept `Incidents` active on `/incidents/:id`, and displayed `INC-XXXXX` in the detail breadcrumb.
+  - `DashboardPage.jsx` & `IncidentListPage.jsx`: Fixed filtered-subtitle mismatch, made `Open SEV1/2/3` KPI tiles interactive filter buttons with smooth queue scroll, renamed confusing `Open` row action to `View →`, added role-aware tags (`Yours` / `Admin override` / `Read-only`), quick `Resolve` actions on permitted `Acknowledged` rows/Kanban cards, resolved duration chips on Board cards, search clear buttons, and `.is-refetching` states.
+  - `CreateIncidentPage.jsx`: Added `autoFocus` and `Ctrl+Enter`/`⌘+Enter` submit shortcut.
+  - `IncidentDetailPage.jsx`: Added dismissible/auto-hiding action banners and connected stepper connector lines.
+  - `LoginPage.jsx` & `index.css`: Added role-tinted Quick Demo Access cards, ambient canvas mesh, refined elevation, KPI hover tints, Open-dot pulse, and cleaner medium/mobile filter-bar wrapping.
+- **Outcome:** Client production build succeeded cleanly. Live browser inspection was not run in this environment.
+- **What I verified:**
+
 ### 2027-01-02 — Render + Vercel deployment configuration (Antigravity)
 
 - **Tool:** Antigravity (not Code0).

@@ -20,12 +20,16 @@ import {
   LogoMark,
 } from "./Icons.jsx";
 import { RoleBadge } from "./StatusBadge.jsx";
+import { shortId } from "../utils/format.js";
 
 function getBreadcrumb(pathname) {
   if (pathname === "/") return ["Workspace", "Command Center"];
   if (pathname === "/incidents") return ["Workspace", "Incidents"];
   if (pathname === "/incidents/new") return ["Incidents", "Report incident"];
-  if (pathname.startsWith("/incidents/")) return ["Incidents", "Detail"];
+  if (pathname.startsWith("/incidents/")) {
+    const id = pathname.slice("/incidents/".length);
+    return ["Incidents", shortId(id)];
+  }
   if (pathname === "/health") return ["System", "Service health"];
   return ["Workspace", "IncidentDesk"];
 }
@@ -43,6 +47,16 @@ export default function Layout() {
   useEffect(() => {
     setMobileOpen(false);
   }, [location.pathname]);
+
+  // Close mobile drawer on Escape key.
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    function onEsc(event) {
+      if (event.key === "Escape") setMobileOpen(false);
+    }
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, [mobileOpen]);
 
   // Global keyboard shortcut: press "N" outside inputs to report a new incident.
   useEffect(() => {
@@ -167,7 +181,12 @@ export default function Layout() {
             <IconGrid size={16} />
             <span>Command Center</span>
           </NavLink>
-          <NavLink to="/incidents" end className={navClass}>
+          <NavLink
+            to="/incidents"
+            className={({ isActive }) =>
+              `sidebar-link${isActive && location.pathname !== "/incidents/new" ? " is-active" : ""}`
+            }
+          >
             <IconList size={16} />
             <span>Incidents</span>
             {openCount !== null && openCount > 0 && (

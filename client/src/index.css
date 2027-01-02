@@ -3112,3 +3112,280 @@ textarea:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================================
+   Visual Craft & UX Polish Pass
+   ========================================================================== */
+
+body {
+  background:
+    radial-gradient(ellipse at 18% 0%, rgba(79, 70, 229, 0.045), transparent 46%),
+    radial-gradient(ellipse at 92% 8%, rgba(16, 185, 129, 0.035), transparent 40%),
+    var(--bg-canvas);
+}
+
+.card {
+  border-color: rgba(15, 23, 42, 0.08);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.03),
+    0 4px 14px rgba(15, 23, 42, 0.025);
+}
+
+.kpi-tile,
+.chart-card,
+.room-section,
+.form-card {
+  min-width: 0;
+}
+
+/* Interactive KPI tiles */
+.kpi-tile-btn {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  appearance: none;
+  font: inherit;
+  transition: transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 150ms ease,
+    border-color 150ms ease,
+    background 150ms ease;
+}
+
+.kpi-tile-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+}
+
+.kpi-tile-sev1:hover {
+  background: linear-gradient(180deg, #fff 55%, #fff5f5 100%);
+}
+.kpi-tile-sev2:hover {
+  background: linear-gradient(180deg, #fff 55%, #fffdf2 100%);
+}
+.kpi-tile-sev3:hover {
+  background: linear-gradient(180deg, #fff 55%, #f5f7ff 100%);
+}
+
+.kpi-tile-btn.is-selected.kpi-tile-sev1 {
+  border-color: var(--sev1);
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14), var(--shadow-sm);
+}
+.kpi-tile-btn.is-selected.kpi-tile-sev2 {
+  border-color: var(--sev2);
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.14), var(--shadow-sm);
+}
+.kpi-tile-btn.is-selected.kpi-tile-sev3 {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14), var(--shadow-sm);
+}
+
+/* Soft resolve quick action */
+.btn-resolve-soft {
+  background: var(--res-soft);
+  border-color: #a7f3d0;
+  color: #047857;
+}
+
+.btn-resolve-soft:hover:not(:disabled) {
+  background: var(--res);
+  border-color: var(--res);
+  color: #fff;
+}
+
+/* Subtle pulsing dot on Open badges */
+.badge-status-open .badge-dot {
+  animation: openDotPulse 2s ease-in-out infinite;
+}
+
+@keyframes openDotPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+/* Ownership & resolved duration pills */
+.ownership-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6.5px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.ownership-tag.is-mine {
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+
+.ownership-tag.is-admin {
+  background: #eef2ff;
+  color: #4338ca;
+  border: 1px solid #c7d2fe;
+}
+
+.ownership-tag.is-locked {
+  background: #f1f5f9;
+  color: #64748b;
+  border: 1px solid #e2e8f0;
+}
+
+.resolved-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--res-soft);
+  border: 1px solid #a7f3d0;
+  color: #047857;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+/* Refetching subtle fade */
+.is-refetching {
+  opacity: 0.68;
+  transition: opacity 150ms ease;
+}
+
+/* Search clear button */
+.search-box input {
+  padding-right: 28px;
+  transition: border-color 120ms ease, box-shadow 120ms ease, width 160ms ease;
+}
+
+.search-box input:focus {
+  outline: none;
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+}
+
+.search-clear {
+  position: absolute;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-dim);
+  cursor: pointer;
+}
+
+.search-clear:hover {
+  background: var(--bg-hover);
+  color: var(--ink);
+}
+
+/* Dismissible alert layout */
+.alert-text {
+  flex: 1;
+}
+
+.alert-close {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: currentColor;
+  opacity: 0.7;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.alert-close:hover {
+  opacity: 1;
+  background: rgba(15, 23, 42, 0.06);
+}
+
+/* Connected desktop lifecycle stepper */
+@media (min-width: 721px) {
+  .lifecycle-stepper {
+    gap: 24px;
+  }
+
+  .step-node {
+    position: relative;
+  }
+
+  .step-node:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: calc(100% + 1px);
+    width: 22px;
+    height: 2px;
+    transform: translateY(-50%);
+    background: var(--border-strong);
+  }
+
+  .step-node.is-done:not(:last-child)::after {
+    background: var(--res);
+  }
+}
+
+/* Role-tinted Quick Demo Access cards */
+.demo-btn-admin:hover:not(:disabled) {
+  border-color: var(--brand);
+  background: linear-gradient(180deg, #fff 0%, #eef2ff 100%);
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.12);
+}
+
+.demo-btn-engineer:hover:not(:disabled) {
+  border-color: #10b981;
+  background: linear-gradient(180deg, #fff 0%, #ecfdf5 100%);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.12);
+}
+
+/* Subtle polish for queue row hover + View arrow */
+.row-open-link {
+  gap: 4px;
+  min-width: 72px;
+}
+
+.row-open-link .icon {
+  transition: transform 130ms ease;
+}
+
+.incident-row:hover .row-open-link .icon {
+  transform: translateX(2px);
+}
+
+/* Cleaner medium-width toolbar wrapping */
+@media (max-width: 1180px) {
+  .queue-top,
+  .toolbar-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .segmented {
+    width: fit-content;
+    flex-wrap: wrap;
+  }
+
+  .queue-filters {
+    justify-content: flex-start;
+  }
+}
+
+/* Keep View/Ack/Resolve neatly grouped on mobile */
+@media (max-width: 720px) {
+  .queue-filters {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .search-box {
+    grid-column: 1 / -1;
+  }
+}

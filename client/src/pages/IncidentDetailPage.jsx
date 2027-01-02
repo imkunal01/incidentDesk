@@ -12,6 +12,7 @@ import {
   IconFlag,
   IconShield,
   IconUsers,
+  IconX,
   IconZap,
 } from "../components/Icons.jsx";
 import {
@@ -83,6 +84,12 @@ export default function IncidentDetailPage() {
 
     return () => controller.abort();
   }, [fetchIncident]);
+
+  useEffect(() => {
+    if (!actionSuccess) return undefined;
+    const timer = setTimeout(() => setActionSuccess(""), 5000);
+    return () => clearTimeout(timer);
+  }, [actionSuccess]);
 
   useEffect(() => {
     if (!isAdmin) return undefined;
@@ -239,7 +246,7 @@ export default function IncidentDetailPage() {
           </span>
         </div>
 
-        <ol className="lifecycle-stepper" aria-label="Incident lifecycle progress">
+        <ol className={`lifecycle-stepper stage-${stageIndex}`} aria-label="Incident lifecycle progress">
           {[
             { label: "Open", time: incident.createdAt, done: stageIndex > 0, active: stageIndex === 0 },
             { label: "Acknowledged", time: incident.acknowledgedAt, done: stageIndex > 1, active: stageIndex === 1 },
@@ -263,13 +270,29 @@ export default function IncidentDetailPage() {
 
       {actionError && (
         <div className="alert alert-error" role="alert">
-          {actionError}
+          <span className="alert-text">{actionError}</span>
+          <button
+            type="button"
+            className="alert-close"
+            onClick={() => setActionError("")}
+            aria-label="Dismiss error"
+          >
+            <IconX size={14} />
+          </button>
         </div>
       )}
       {actionSuccess && (
         <div className="alert alert-success" role="status">
           <IconCheckCircle size={16} />
-          <span>{actionSuccess}</span>
+          <span className="alert-text">{actionSuccess}</span>
+          <button
+            type="button"
+            className="alert-close"
+            onClick={() => setActionSuccess("")}
+            aria-label="Dismiss notification"
+          >
+            <IconX size={14} />
+          </button>
         </div>
       )}
 

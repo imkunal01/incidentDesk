@@ -3,15 +3,21 @@ import { Link } from "react-router-dom";
 import { api } from "../api/client.js";
 import Avatar from "../components/Avatar.jsx";
 import {
+  IconArrowRight,
   IconBoard,
+  IconCheck,
+  IconClock,
   IconList,
   IconPlus,
   IconSearch,
+  IconX,
   IconZap,
 } from "../components/Icons.jsx";
 import { SeverityBadge, StatusBadge } from "../components/StatusBadge.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
 import {
   formatDateTime,
+  formatDuration,
   formatRelativeTime,
   shortId,
 } from "../utils/format.js";
@@ -32,6 +38,7 @@ const BOARD_COLUMNS = [
 ];
 
 export default function IncidentListPage() {
+  const { user } = useAuth();
   const [viewMode, setViewMode] = useState("list");
   const [statusFilter, setStatusFilter] = useState("");
   const [severityFilter, setSeverityFilter] = useState("");
@@ -42,7 +49,7 @@ export default function IncidentListPage() {
   const [incidents, setIncidents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [ackingId, setAckingId] = useState("");
+  const [busyId, setBusyId] = useState("");
   const [reloadTick, setReloadTick] = useState(0);
 
   const hasFilters = Boolean(
@@ -93,17 +100,17 @@ export default function IncidentListPage() {
     return () => controller.abort();
   }, [query, reloadTick]);
 
-  const handleQuickAck = useCallback(async (incidentId) => {
-    setAckingId(incidentId);
+  const handleQuickAction = useCallback(async (incidentId, action) => {
+    setBusyId(`${action}:${incidentId}`);
     setError("");
     try {
-      await api.patch(`/incidents/${incidentId}/acknowledge`);
+      await api.patch(`/incidents/${incidentId}/${action}`);
       setReloadTick((n) => n + 1);
       window.dispatchEvent(new Event("incidentdesk:updated"));
     } catch (err) {
-      setError(err.message || "Unable to acknowledge incident.");
+      setError(err.message || `Unable to ${action} incident.`);
     } finally {
-      setAckingId("");
+      setBusyId("");
     }
   }, []);
 
@@ -205,6 +212,16 @@ export default function IncidentListPage() {
               placeholder="Search title, ID, owner…"
               aria-label="Search incidents"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                className="search-clear"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear search"
+              >
+                <IconX size={13} />
+              </button>
+            )}
           </div>
 
           <select
@@ -249,7 +266,7 @@ export default function IncidentListPage() {
           <p>Loading incident queue…</p>
         </section>
       ) : viewMode === "list" ? (
-        <section className="card queue-card">
+        <section className={`card queue-card${loading && visibleIncidents.length > 0 ? " is-refetching" : ""}`}>
           {visibleIncidents.length === 0 ? (
             <div className="empty-state">
               <span className="empty-icon">
@@ -278,7 +295,12 @@ export default function IncidentListPage() {
             </div>
           ) : (
             <ul className="incident-list">
-              {visibleIncidents.map((inc) => (
+              {visibleIncidents.map((inc) => {
+                const isMine = Boolean(user && inc.assignee?.id === user.id);
+                const canResolve =
+                  inc.status === "Acknowledged" &&
+                  Boolean(user && (user.role === "admin" || isMine));
+                return (
                 <li
                   key={inc.id}
                   className={`incident-row row-sev-${inc.severity.toLowerCase()}`}
@@ -288,6 +310,14 @@ export default function IncidentListPage() {
                       <span className="row-id mono">{shortId(inc.id)}</span>
                       <SeverityBadge severity={inc.severity} />
                       <span className="service-chip mono">{inc.service}</span>
+                      {inc.status === "Acknowledged" &&
+                        (isMine ? (
+                          <span className="ownership-tag is-mine">Yours</span>
+                        ) : user?.role === "admin" ? (
+                          <span className="ownership-tag is-admin">Admin override</span>
+                        ) : (
+                          <span className="ownership-tag is-locked">Read-only</span>
+                        ))}
                     </div>
                     <Link className="row-title" to={`/incidents/${inc.id}`}>
                       {inc.title}
@@ -314,27 +344,38 @@ export default function IncidentListPage() {
                       <button
                         type="button"
                         className="btn btn-ack btn-xs"
-                        onClick={() => handleQuickAck(inc.id)}
-                        disabled={ackingId === inc.id}
+                        onClick={() => handleQuickAction(inc.id, "acknowledge")}
+                        disabled={Boolean(busyId)}
                       >
-                        {ackingId === inc.id ? "Acking…" : "Acknowledge"}
+                        {busyId === `acknowledge:${inc.id}` ? "Acking…" : "Acknowledge"}
+                      </button>
+                    ) : canResolve ? (
+                      <button
+                        type="button"
+                        className="btn btn-resolve-soft btn-xs"
+                        onClick={() => handleQuickAction(inc.id, "resolve")}
+                        disabled={Boolean(busyId)}
+                      >
+                        {busyId === `resolve:${inc.id}` ? "Resolving…" : "Resolve"}
                       </button>
                     ) : (
                       <Link
                         className="btn btn-ghost btn-xs row-open-link"
                         to={`/incidents/${inc.id}`}
                       >
-                        Open
+                        <span>View</span>
+                        <IconArrowRight size={12} />
                       </Link>
                     )}
                   </div>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
         </section>
       ) : (
-        <section className="kanban-grid" aria-label="Incident board">
+        <section className={`kanban-grid${loading && visibleIncidents.length > 0 ? " is-refetching" : ""}`} aria-label="Incident board">
           {BOARD_COLUMNS.map((col) => {
             const items = visibleIncidents.filter(
               (inc) => inc.status === col.status,
@@ -351,7 +392,17 @@ export default function IncidentListPage() {
                   {items.length === 0 ? (
                     <div className="kanban-empty">No {col.label.toLowerCase()} incidents</div>
                   ) : (
-                    items.map((inc) => (
+                    items.map((inc) => {
+                      const isMine = Boolean(user && inc.assignee?.id === user.id);
+                      const canResolve =
+                        inc.status === "Acknowledged" &&
+                        Boolean(user && (user.role === "admin" || isMine));
+                      const resolveMs =
+                        inc.status === "Resolved" && inc.resolvedAt && inc.createdAt
+                          ? new Date(inc.resolvedAt).getTime() -
+                            new Date(inc.createdAt).getTime()
+                          : null;
+                      return (
                       <article
                         key={inc.id}
                         className={`kanban-card row-sev-${inc.severity.toLowerCase()}`}
@@ -365,6 +416,20 @@ export default function IncidentListPage() {
                         </Link>
                         <div className="kc-tags">
                           <span className="service-chip mono">{inc.service}</span>
+                          {resolveMs !== null && (
+                            <span className="resolved-chip mono">
+                              <IconClock size={11} />
+                              {formatDuration(resolveMs)}
+                            </span>
+                          )}
+                          {inc.status === "Acknowledged" &&
+                            (isMine ? (
+                              <span className="ownership-tag is-mine">Yours</span>
+                            ) : user?.role === "admin" ? (
+                              <span className="ownership-tag is-admin">Override</span>
+                            ) : (
+                              <span className="ownership-tag is-locked">Read-only</span>
+                            ))}
                         </div>
                         <div className="kc-foot">
                           <div className="kc-owner">
@@ -385,14 +450,32 @@ export default function IncidentListPage() {
                           <button
                             type="button"
                             className="btn btn-ack btn-xs btn-block kc-ack"
-                            onClick={() => handleQuickAck(inc.id)}
-                            disabled={ackingId === inc.id}
+                            onClick={() => handleQuickAction(inc.id, "acknowledge")}
+                            disabled={Boolean(busyId)}
                           >
-                            {ackingId === inc.id ? "Acknowledging…" : "Acknowledge"}
+                            {busyId === `acknowledge:${inc.id}`
+                              ? "Acknowledging…"
+                              : "Acknowledge"}
+                          </button>
+                        )}
+                        {canResolve && (
+                          <button
+                            type="button"
+                            className="btn btn-resolve-soft btn-xs btn-block kc-ack"
+                            onClick={() => handleQuickAction(inc.id, "resolve")}
+                            disabled={Boolean(busyId)}
+                          >
+                            <IconCheck size={12} />
+                            <span>
+                              {busyId === `resolve:${inc.id}`
+                                ? "Resolving…"
+                                : "Resolve"}
+                            </span>
                           </button>
                         )}
                       </article>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               </div>

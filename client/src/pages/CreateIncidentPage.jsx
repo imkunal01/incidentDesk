@@ -115,6 +115,7 @@ export default function CreateIncidentPage() {
                 id="inc-title"
                 type="text"
                 maxLength={120}
+                autoFocus
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g., Checkout API returning elevated 502 responses"
@@ -198,9 +199,15 @@ export default function CreateIncidentPage() {
                 maxLength={2000}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
+                onKeyDown={(e) => {
+                  if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !submitting) {
+                    e.currentTarget.form?.requestSubmit();
+                  }
+                }}
                 placeholder="Describe affected users or regions, observed error rates, start time, and any immediate mitigation steps."
                 required
               />
+              <p className="field-hint">Tip: press Ctrl+Enter (⌘+Enter on Mac) to submit.</p>
               <div className="meter-track" aria-hidden="true">
                 <div
                   className="meter-fill"
