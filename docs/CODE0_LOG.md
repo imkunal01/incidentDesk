@@ -1,50 +1,74 @@
-# Code0 Work Log — IncidentDesk
+# Code0 / AI Work Log — IncidentDesk
 
-This is the single authoritative log of substantive work done with the Code0 extension in this repository. It combines the former `docs/CODE0_LOG.md` history and root `codezero.md` prompt summaries. Entries are factual summaries, not verbatim prompts. Trivial conversation is omitted; credentials, private connection strings, and other secrets must never be recorded.
+This is the single authoritative factual log of substantive AI-assisted work in this repository (Code0 extension history from 2026-12-29 to 2026-12-31, plus Antigravity completion work on 2027-01-02). Entries are factual summaries, not verbatim prompts. Credentials, private connection strings, and other secrets must never be recorded. Per `docs/RULES.md`, the **"What I verified"** field is left blank for the user to complete.
 
-## Current implementation snapshot
+## Current implementation snapshot (2027-01-02)
 
-The checkout contains a Phase 0 health scaffold:
+All roadmap phases (0–5) are implemented:
 
-- **Server:** Express app with CORS, JSON parsing, centralized not-found/error middleware, and `GET /api/health`. Health reports API and MongoDB separately; it pings MongoDB and returns `200` when healthy or `503`/`degraded` when unhealthy. Startup begins listening before attempting the database connection.
-- **Client:** React/Vite screen requests the health endpoint and displays the overall API/MongoDB service statuses or a configuration/request error.
-- **Request logging:** Morgan sends method, route template, response status, and duration to a timestamped Winston logger with Chalk console colors. Unmatched routes are marked `[unmatched]`; raw path parameters and query strings, request/response bodies, authorization headers, cookies, and credentials are not intentionally logged.
-- **Tests and configuration:** Server Jest/Supertest tests cover health behavior, error shape, and request logging; server and client have environment example files. Phase 0 health verification remains blocked until the isolated `MONGO_URI_TEST` database is reachable.
+- **Server:** Express API (`server/src/app.js`, `server/src/server.js`) with startup `JWT_SECRET` check, MongoDB/Mongoose `^9.14.2`, `GET /api/health` (active DB ping, `200`/`503`), Winston/Morgan/Chalk request logging using route templates only, centralized error middleware (including JWT and invalid-JSON mapping), `User` and `Incident` models with indexes and `timeline` subdocuments, auth routes (`/api/auth/register`, `/api/auth/login`, `/api/auth/me`), idempotent admin seed script (`npm run seed`), incident CRUD + atomic `findOneAndUpdate` lifecycle endpoints (`acknowledge`, `resolve`, `assign`), admin-only `GET /api/users`, and MongoDB `$facet` aggregation stats endpoint (`GET /api/stats`) with validated query filters (`status`, `severity`, `service`).
+- **Client:** React 18 + React Router + Vite application preserving the light SaaS design system with `AuthContext`, `ProtectedRoute`, `LoginPage`, `SignupPage`, `DashboardPage` (open severity KPI cards, MTTR, status strip, live filters), `IncidentListPage`, `CreateIncidentPage`, `IncidentDetailPage` (role/state-aware Acknowledge/Resolve/Reassign actions and chronological timeline), and public `HealthPage` (`/health`).
+- **Tests, build & docs:** Six Jest + Supertest suites (`30` tests total) pass against `MONGO_URI_TEST` (`incidentdesk_test`), `npm run seed` is verified idempotent across two runs, `client` production build succeeds, `npm audit --audit-level=moderate` reports `0 vulnerabilities` in both `server/` and `client/`, and root `README.md` documents setup, API contract, role matrix, and design decisions.
 
-Authentication, incident CRUD/lifecycle, timeline, user assignment, dashboard, and filters are specified in the roadmap but are not present in the implementation snapshot. The available Code0 task record marks Phase 0–5 roadmap tasks complete, but the checked-out source and `dev-records/CURRENT.md` say Phase 0 is still in progress. That task-status discrepancy is not evidence that the later features are implemented or verified.
+## Recorded work
 
-## Recorded Code0 work
+### 2027-01-02 — Complete Phases 0–5, tests, README, and logs (Antigravity)
 
-### 2026-12-30 — Phase-oriented implementation planning
+- **Tool:** Antigravity (not Code0 — recorded distinctly so Code0 history remains accurate).
+- **Task:** Complete the remaining IncidentDesk project from Phase 0 through Phase 5, verify tests/build/seed/hygiene, and update all project logs and handoff records.
+- **What was done:**
+  - Verified remote `MONGO_URI_TEST` (`incidentdesk_test`) and `MONGO_URI` connectivity; added Jest `"testTimeout": 30000` in `server/package.json` to stop 5-second hook timeouts; upgraded `mongoose` from `^8.9.5` to `^9.14.2` to clear the two critical `mongodb` driver advisories (`0 vulnerabilities` remaining in both `server/` and `client/`).
+  - Implemented Phase 1 authentication (`User`, `utils/jwt.js`, `utils/validate.js`, `middleware/auth.js`, `authController.js`, `authRoutes.js`, JWT/JSON error mapping, startup `JWT_SECRET` guard, `scripts/seed.js`).
+  - Implemented Phase 2–4 backend (`Incident` model with indexes and `timeline`, `utils/serialize.js`, `incidentController.js` with atomic `findOneAndUpdate(..., { returnDocument: "after" })` transitions, `userController.js`, `statsController.js` with `$facet` aggregation, routes mounted in `app.js`).
+  - Installed `react-router-dom` and built the React frontend (`api/client.js`, `utils/format.js`, `AuthContext.jsx`, `ProtectedRoute.jsx`, `StatusBadge.jsx`, `Layout.jsx`, `LoginPage.jsx`, `SignupPage.jsx`, `DashboardPage.jsx`, `IncidentListPage.jsx`, `CreateIncidentPage.jsx`, `IncidentDetailPage.jsx`, `HealthPage.jsx`, updated `App.jsx`, `index.html`, and `index.css`).
+  - Added `tests/helpers.js`, `clearCollections` in `tests/setup.js`, and 4 new API test suites (`auth.test.js`, `incidents.test.js`, `transitions.test.js`, `stats.test.js`).
+  - Ran `npm test -- --runInBand` (6 suites / 30 tests passed in 85.957 s), `npm run seed` twice (created on first run, skipped idempotently on second run), `client` `npm run build` (`999ms`), `npm audit --audit-level=moderate` (`0 vulnerabilities` in server and client), `git ls-files "*env*"`, `git diff --check`, and a source secret scan (0 matches).
+  - Wrote root `README.md` and updated `docs/PROGRESS.md`, `docs/CODE0_LOG.md`, `dev-records/CURRENT.md`, and `dev-records/phase-0.md` through `dev-records/phase-5.md`.
+- **Outcome:** All Phase 0–5 deliverables are implemented and automated checks passed. Interactive browser click-through was not performed. Pre-existing conflict markers in `.code0/tasks/6b34d4a01e966c2ba1d8ce92.md` were left untouched.
+- **What I verified:**
+
+### 2026-12-30 — Phase-oriented implementation planning (Code0)
 
 - **Task:** Read the project documentation and prepare an approved execution plan.
 - **How Code0 helped:** Reviewed the requirements, architecture, and phase documentation; produced a six-phase plan covering scaffolding, authentication, incident management, lifecycle/timeline, dashboard/filtering, and final verification/documentation. The plan required approval between phases and recorded decisions including a local isolated `MONGO_URI_TEST`.
-- **Outcome:** The planning work is recorded complete. A plan describes intended work; it does not by itself establish that each planned feature exists.
+- **Outcome:** The planning work is recorded complete. At the end of Code0's sessions, only the Phase 0 scaffold existed in source control despite the task-list discrepancy noted below.
+- **What I verified:**
 
-### 2026-12-30 — Phase 0 scaffold, health reporting, and handoff
+### 2026-12-30 — Phase 0 scaffold, health reporting, and handoff (Code0)
 
 - **Task:** Add a minimal full-stack health scaffold and record the development handoff.
 - **How Code0 helped:** Added Express/Mongoose setup, centralized error handling, `/api/health`, startup health logging, environment examples, and a Vite/React service-health screen. Startup listens before the initial MongoDB connection so the API can report degraded database health. Added/updated phase handoff records and architecture/progress documentation.
-- **Outcome:** The client production build was reported passing. Health integration testing remained blocked by a timeout connecting to `MONGO_URI_TEST`; Phase 0 was not ready to advance.
+- **Outcome:** The client production build was reported passing. Health integration testing remained blocked at the time by a 5-second timeout connecting to `MONGO_URI_TEST`.
+- **What I verified:**
 
-### 2026-12-30 — Structured request logging and cleaned extension-use notes
+### 2026-12-30 — Structured request logging and cleaned extension-use notes (Code0)
 
 - **Task:** Add timestamped request logs with status and duration, and keep a concise record of substantive Code0 usage.
 - **How Code0 helped:** Added Winston with timestamps and Chalk status coloring, Morgan middleware mounted before API routes, and startup health messages through Winston. The logger uses route templates instead of raw path values; tests check successful/error/unmatched requests and that a query token, authorization token, and path value are not logged. Created the former root `codezero.md` with cleaned summaries of substantive requests and updated architecture documentation.
-- **Outcome:** Four request-logging tests were reported passing independently, and `git diff --check` was reported passing. The health suite still timed out on `MONGO_URI_TEST`. Dependency installation reported two critical advisories; a detailed audit/remediation was left outstanding.
+- **Outcome:** Four request-logging tests were reported passing independently, and `git diff --check` was reported passing. The health suite still timed out on `MONGO_URI_TEST`, and two critical advisories were reported by `npm install`. Both were resolved on 2027-01-02.
+- **What I verified:**
 
-### 2026-12-29 — Documentation alignment
+### 2026-12-31 — UI refresh and log consolidation (Code0)
+
+- **Task:** Refresh the Phase 0 health screen aesthetic and consolidate Code0 logs into `docs/CODE0_LOG.md`.
+- **How Code0 helped:** Updated `client/index.html`, `client/src/App.jsx`, and `client/src/index.css` with a refined light-mode SaaS design for the service health screen; merged the former root `codezero.md` into `docs/CODE0_LOG.md` and removed the duplicate.
+- **Outcome:** Recorded in commit `e6b2386`. Phase 0 verification and Phases 1–5 remained unimplemented until 2027-01-02.
+- **What I verified:**
+
+### 2026-12-29 — Documentation alignment (Code0)
 
 - **Task:** Compare all six project docs with finalized data-model and API decisions, without writing application code.
 - **How Code0 helped:** Identified and corrected five discrepancies: `/signup` versus `/register`, timeline entry shape, assignment allowed status, atomic acknowledge behavior, and the stats endpoint/filter fields. Updated `PRD.md`, `ARCHITECTURE.md`, `PHASES.md`, `PROGRESS.md`, and the Code0 log.
 - **Outcome:** Documentation was aligned to the stated decisions. No application code was written as part of this task.
+- **What I verified:**
 
-### 2026-12-29 — Initial project documentation
+### 2026-12-29 — Initial project documentation (Code0)
 
 - **Task:** Establish project rules and planning documentation before application implementation.
 - **How Code0 helped:** Created `RULES.md`, `PRD.md`, `ARCHITECTURE.md`, `PHASES.md`, `PROGRESS.md`, and the initial Code0 log, describing requirements, roles, data models, atomic transitions, API contract, and phases 0–5.
 - **Outcome:** The six foundational docs were created; application code and tests were not part of this initial documentation task.
+- **What I verified:**
 
-## Verification notes
+## Historical note
 
-Verification results above are historical results copied from the prior log and handoff, not rerun as part of this consolidation. The latest handoff says the client build and four request-logging tests passed, while the MongoDB-dependent health suite did not complete because the test database was unreachable. Re-run checks before treating those results as current.
+Earlier Code0 task metadata (`.code0/tasks/6b34d4a01e966c2ba1d8ce92.md`) also contains a merge conflict marker on the Phase 0 checkbox line; it was left untouched as tool-managed metadata. Historical entries above reflect what was actually implemented at each date.

@@ -13,3 +13,9 @@ beforeAll(async () => {
 afterAll(async () => {
   await mongoose.disconnect();
 });
+
+async function clearCollections(...models) {
+  await Promise.all(models.map((Model) => Model.deleteMany({})));
+}
+
+module.exports = { clearCollections };

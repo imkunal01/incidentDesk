@@ -15,6 +15,10 @@ function errorHandler(err, req, res, next) {
     code = err.code;
     message = err.message;
     details = err.details;
+  } else if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
+    statusCode = 400;
+    code = "INVALID_JSON";
+    message = "Request body contains invalid JSON.";
   } else if (err.name === "CastError") {
     statusCode = 400;
     code = "INVALID_ID";
@@ -31,6 +35,16 @@ function errorHandler(err, req, res, next) {
     statusCode = 409;
     code = "CONFLICT";
     message = "A record with the provided value already exists.";
+  } else if (
+    err.name === "JsonWebTokenError" ||
+    err.name === "TokenExpiredError"
+  ) {
+    statusCode = 401;
+    code = "UNAUTHORIZED";
+    message =
+      err.name === "TokenExpiredError"
+        ? "Authentication token has expired."
+        : "Invalid authentication token.";
   }
 
   const error = { code, message };

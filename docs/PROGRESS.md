@@ -4,16 +4,81 @@ Updated at the end of every phase.
 
 ---
 
-## Phase 0 — Setup & Scaffolding (In Progress)
+## Phase 5 — Testing Verification & README (Complete)
 
-- **Status:** In progress; server/client scaffold and health endpoint have been added.
+- **Status:** Complete (2027-01-02).
 - **What was done:**
-  - Added Express/Mongoose server setup, centralized error handling, `/api/health`, and environment examples.
-  - Added a Vite health screen and per-service API/MongoDB health reporting.
-  - Added Winston/Morgan/Chalk request logging; logs route templates rather than raw path values.
-  - Changed startup so the API binds before the initial MongoDB connection attempt, allowing `/api/health` to report degraded service state if MongoDB is unavailable.
-- **Verification:** Client production build passed. In the latest server run, all 4 request-logging tests passed; the health suite remains blocked because its explicit `MONGO_URI_TEST` connection timed out.
-- **Known issues / open decisions:** Rerun server tests. npm install reported two critical dependency advisories; affected packages have not been identified because dependency audit has not been run.
+  - Verified all 6 Jest + Supertest API test suites (30 tests total), including edge cases (invalid JSON, 12-char non-hex ObjectIds, deleted-user tokens, concurrent `Promise.all` atomic transitions, query-operator injection).
+  - Verified `npm run seed` idempotency across two consecutive runs.
+  - Ran `client` production build and confirmed `0 vulnerabilities` in `npm audit` for both `server/` and `client/`.
+  - Audited repository hygiene (`git ls-files "*env*"`, `git diff --check`, secret regex scan across `server/src` and `client/src`).
+  - Wrote root [README.md](../README.md) with setup, env vars, seeding, running, testing, API summary, role matrix, design decisions, and limitations.
+  - Updated [CODE0_LOG.md](./CODE0_LOG.md), `dev-records/CURRENT.md`, and `dev-records/phase-0.md`–`phase-5.md`.
+- **Verification:** `npm test -- --runInBand` (6 suites / 30 tests passed), `npm run build` (passed in `999ms`), `npm run seed` x2 (exit `0`), `npm audit` (0 vulnerabilities in server and client), `git diff --check` (clean). Interactive browser smoke test was not performed.
+- **Known notes:** Pre-existing `.code0/tasks/6b34d4a01e966c2ba1d8ce92.md` still has merge conflict markers from earlier commits (left untouched). `client/dist/` was previously tracked in git and rebuilt locally.
+
+---
+
+## Phase 4 — Dashboard & Filtering (Complete)
+
+- **Status:** Complete (2027-01-02).
+- **What was done:**
+  - Extended `server/src/utils/validate.js` with `validateIncidentFilters` rejecting invalid enums, overly long strings, and non-string query operators.
+  - Added `status`, `severity`, and `service` filtering to `GET /api/incidents`.
+  - Added `server/src/controllers/statsController.js` and `server/src/routes/statsRoutes.js` implementing `GET /api/stats` with MongoDB `$facet` aggregation (`openBySeverity`, `totalOpen`, `totalAcknowledged`, `totalResolved`, `resolvedCount`, `avgTimeToResolveMs`, and sorted distinct `services`).
+  - Built `client/src/pages/DashboardPage.jsx`, added filter bar to `IncidentListPage.jsx`, and added `client/src/utils/format.js` for human-readable MTTR and timestamps.
+  - Added `server/tests/stats.test.js` (4 tests).
+- **Verification:** All 4 tests in `tests/stats.test.js` passed as part of the full server suite; client production build passed.
+
+---
+
+## Phase 3 — Status Flow, Reassignment & Timeline (Complete)
+
+- **Status:** Complete (2027-01-02).
+- **What was done:**
+  - Added `timeline` subdocument array (`{ action, by, at }`) to `server/src/models/Incident.js`, recording `{ action: "created", by, at }` on creation and populating `timeline.by`.
+  - Added `server/src/controllers/userController.js` and `server/src/routes/userRoutes.js` (`GET /api/users`, admin only).
+  - Implemented atomic `findOneAndUpdate(..., { returnDocument: "after" })` handlers for `PATCH /api/incidents/:id/acknowledge`, `PATCH /api/incidents/:id/resolve`, and `PATCH /api/incidents/:id/assign`.
+  - Updated `client/src/pages/IncidentDetailPage.jsx` with Acknowledge, role/assignee-aware Resolve, admin-only Reassign dropdown, `409` auto-refresh, and chronological audit timeline.
+  - Added `server/tests/transitions.test.js` (6 tests, including concurrent `Promise.all` checks).
+- **Verification:** All 6 tests in `tests/transitions.test.js` passed as part of the full server suite; client production build passed.
+
+---
+
+## Phase 2 — Incident Create, List & View (Complete)
+
+- **Status:** Complete (2027-01-02).
+- **What was done:**
+  - Added `server/src/models/Incident.js` with core fields and indexes (`{ status: 1, severity: 1 }`, `{ service: 1 }`, `{ assignee: 1 }`, `{ createdAt: -1 }`).
+  - Added `server/src/utils/serialize.js` and incident/ObjectId validation helpers in `server/src/utils/validate.js`.
+  - Added `server/src/controllers/incidentController.js` and `server/src/routes/incidentRoutes.js` (`POST /api/incidents`, `GET /api/incidents`, `GET /api/incidents/:id`).
+  - Built `Layout.jsx`, `StatusBadge.jsx`, `CreateIncidentPage.jsx`, `IncidentListPage.jsx`, and `IncidentDetailPage.jsx`.
+  - Added `server/tests/incidents.test.js` (5 tests).
+- **Verification:** All 5 tests in `tests/incidents.test.js` passed as part of the full server suite; client production build passed.
+
+---
+
+## Phase 1 — Authentication, Roles & Seed Script (Complete)
+
+- **Status:** Complete (2027-01-02).
+- **What was done:**
+  - Installed `bcryptjs` and `jsonwebtoken` (`server/`) and `react-router-dom` (`client/`).
+  - Added `User` model (`passwordHash` with `select: false`), `utils/jwt.js` (fail-fast `JWT_SECRET` check in `server.js`), `middleware/auth.js` (`requireAuth`, `requireRole`), and JWT/invalid-JSON mapping in `errorHandler.js`.
+  - Added `authController.js` and `authRoutes.js` (`POST /api/auth/register` forcing `engineer`, `POST /api/auth/login`, `GET /api/auth/me`).
+  - Added idempotent admin seed script `server/src/scripts/seed.js` (`npm run seed`).
+  - Built client auth layer (`api/client.js`, `AuthContext.jsx`, `ProtectedRoute.jsx`, `LoginPage.jsx`, `SignupPage.jsx`) and kept the Phase 0 health monitor at `/health` (`HealthPage.jsx`).
+  - Added `server/tests/auth.test.js` (8 tests) and `server/tests/helpers.js`.
+- **Verification:** All 8 tests in `tests/auth.test.js` passed; `npm run seed` created the admin on run 1 and skipped cleanly on run 2; client production build passed.
+
+---
+
+## Phase 0 — Setup & Scaffolding (Complete)
+
+- **Status:** Complete (2027-01-02; initial scaffold created 2026-12-30 by Code0, completed and verified 2027-01-02 by Antigravity).
+- **What was done:**
+  - Initial scaffold (2026-12-30): Express/Mongoose server setup, centralized error handling, `/api/health`, environment examples, Vite health screen, and Winston/Morgan/Chalk request logging.
+  - Completion fixes (2027-01-02): Added `"testTimeout": 30000` in `server/package.json` Jest config so remote `MONGO_URI_TEST` connections do not time out at 5s; upgraded `mongoose` from `^8.9.5` to `^9.14.2` to resolve the two critical `mongodb` driver advisories; added `clearCollections` helper to `server/tests/setup.js`.
+- **Verification:** `tests/health.test.js` (3 tests) and `tests/requestLogging.test.js` (4 tests) passed; `npm audit` reports `0 vulnerabilities` in both `server/` and `client/`; client production build passed.
 
 ---
 
