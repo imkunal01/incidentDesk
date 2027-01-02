@@ -12,7 +12,11 @@ const timelineEntrySchema = new mongoose.Schema(
       ref: "User",
       required: true,
     },
-    at: { type: Date, default: Date.now, required: true },
+    at: {
+      type: Date,
+      default: Date.now,
+      required: true,
+    },
   },
   { _id: true },
 );
@@ -58,9 +62,18 @@ const incidentSchema = new mongoose.Schema(
       ref: "User",
       default: null,
     },
-    acknowledgedAt: { type: Date, default: null },
-    resolvedAt: { type: Date, default: null },
-    timeline: { type: [timelineEntrySchema], default: [] },
+    acknowledgedAt: {
+      type: Date,
+      default: null,
+    },
+    resolvedAt: {
+      type: Date,
+      default: null,
+    },
+    timeline: {
+      type: [timelineEntrySchema],
+      default: [],
+    },
   },
   { timestamps: true },
 );
@@ -70,5 +83,4 @@ incidentSchema.index({ service: 1 });
 incidentSchema.index({ assignee: 1 });
 incidentSchema.index({ createdAt: -1 });
 
-module.exports =
-  mongoose.models.Incident || mongoose.model("Incident", incidentSchema);
+module.exports = mongoose.model("Incident", incidentSchema);

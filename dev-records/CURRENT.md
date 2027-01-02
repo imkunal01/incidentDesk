@@ -1,44 +1,51 @@
 # Current Development Handoff
 
-Updated: 2026-12-31
+Updated: 2027-01-02
 
 ## Project
 
 - **Repository:** `imkunal01/incidentDesk`
-- **Current branch:** `main`
-- **Roadmap:** Six phases in `docs/PHASES.md`; explicit user approval is required before moving to the next phase.
+- **Current branch:** `code0/c-users-kunal-code0-plans-modern-saas-ui-refresh`
+- **Roadmap:** Six phases (0–5) in `docs/PHASES.md` — all phases implemented.
 
 ## Current State
 
-- **Active phase:** Phase 5 — Final Verification & README
-- **Phase status:** Complete; the approved implementation task and exit checks passed.
-- **Active task:** None.
-- **Completed in Phase 0:** Express/Mongoose scaffold, centralized errors, API and MongoDB health check, Vite health screen, request logging, and development handoff records.
-- **Completed in Phase 1:** User model, validated authentication endpoints, password hashing, engineer/admin authorization, HS256 bearer tokens, rate-limited auth endpoints, repeatable admin seed, and React authentication UI.
-- **Completed in Phase 2:** Incident model and indexes, protected create/list/detail APIs, validation, and React create/list/detail pages.
-- **Completed in Phase 3:** Atomic incident lifecycle transitions, engineer/admin resolution permissions, admin reassignment and user listing, populated timeline records, detail-page controls, and transition tests.
-- **Completed in Phase 4:** Validated status/severity/service incident filters, protected scoped stats API, dashboard metrics and filters, and filtered incident listings.
+- **Active phase:** None — Phase 0 through Phase 5 complete.
+- **Phase status:** Complete; ready for user review and manual UI verification.
+- **Completed:**
+  - **Phase 0:** Verified health & logging suites, raised Jest `testTimeout` to `30000` for remote MongoDB connections, upgraded `mongoose` to `^9.14.2` (0 audit vulnerabilities).
+  - **Phase 1:** `User` model, `bcryptjs` + JWT auth (`register`, `login`, `me`), startup `JWT_SECRET` check, `requireAuth` / `requireRole`, error-handler JWT & invalid-JSON mapping, idempotent `npm run seed`, React auth UI (`AuthContext`, `ProtectedRoute`, `LoginPage`, `SignupPage`, public `/health`).
+  - **Phase 2:** `Incident` model + indexes, strict 24-hex ObjectId and input validation, `POST/GET /api/incidents`, `GET /api/incidents/:id`, `Layout`, `StatusBadge`, `CreateIncidentPage`, `IncidentListPage`, `IncidentDetailPage`.
+  - **Phase 3:** `timeline` subdocument (`created`, `acknowledged`, `reassigned`, `resolved`), `GET /api/users` (admin only), atomic `findOneAndUpdate(..., { returnDocument: "after" })` transitions (`acknowledge`, `resolve`, `assign`), concurrency safety, role/state-aware action UI and chronological timeline.
+  - **Phase 4:** Validated `status`/`severity`/`service` query filters, MongoDB `$facet` aggregation on `GET /api/stats` (`openBySeverity`, status totals, `avgTimeToResolveMs`, sorted distinct `services`), `DashboardPage` with KPI cards, MTTR formatting, and live filter bar.
+  - **Phase 5:** Full test suite (6 suites / 30 tests), seed idempotency, client production build, npm audits (`0 vulnerabilities`), git/secrets hygiene check, root `README.md`, and complete log updates.
+  - **UI Refresh (Post-Phase 5):** Replaced the initial basic frontend with a ground-up Incident Command Workbench (`Icons.jsx`, `Avatar.jsx`, dark command sidebar `Layout.jsx` with `N` shortcut and live open-count sync, split-screen auth, Command Center KPI/chart dashboard, List/Kanban triage queue, guided report form with live preview, Incident Detail command room with 3-step lifecycle stepper, and Statuspage `HealthPage.jsx`) with zero new dependencies.
+  - **Demo Quick Login:** Added env-driven one-click Admin/Engineer **Quick Demo Access** buttons on `LoginPage.jsx` (`VITE_DEMO_*`), optional idempotent engineer seeding (`ENGINEER_*`) in `server/src/scripts/seed.js`, updated `.env.example` files, and documented usage/security notes in `README.md`.
 
 ## Verification
 
-- `cd server && npm test -- --runInBand`: passed; 6 suites and 45 tests with `MONGO_URI_TEST`.
-- `cd client && npm run build`: passed.
-- `git diff --check`: passed after normalizing the generated client HTML.
-- `npm audit --audit-level=critical`: 0 vulnerabilities in the server dependencies.
+- `cd server && npm test -- --runInBand`: `Test Suites: 6 passed, 6 total` | `Tests: 30 passed, 30 total` (85.957 s).
+- `cd server && npm run seed` (run twice): created admin on first run; skipped existing admin on second run (both exit `0`).
+- `cd client && npm run build`: succeeded (`54` modules transformed) after the UI refresh.
+- `cd server && npm start`: started cleanly and logged `[health] IncidentDesk API: healthy (listening on port 5000)` and `[health] MongoDB: healthy`.
+- `cd server && npm audit --audit-level=moderate`: `found 0 vulnerabilities`.
+- `cd client && npm audit --audit-level=moderate`: `found 0 vulnerabilities`.
+- `git ls-files "*env*"`: only `client/.env.example` and `server/.env.example`.
+- `git diff --check`: clean before the Vite rebuild (previously tracked `client/dist/index.html` carries CRLF line endings).
+- Secret scan across `server/src` and `client/src`: 0 matches.
+- Live interactive browser click-through of the redesigned UI: **blocked** (Chrome remote debugging `DevToolsActivePort` not available on this machine).
 
-## Blockers and Notes
+## Notes & Known Caveats
 
-- Admin seeding uses `MONGO_URI`; explicitly select the intended database when running the seed.
-- Registration/login limiters use an in-memory per-IP store. Proxy deployments need correct trusted-proxy settings; multiple instances need a shared store.
-- The UI stores bearer tokens in `localStorage`; continue to prevent XSS.
-- Do not put the `MONGO_URI_TEST` value in this file or commit it.
-
-## Next Steps
-
-1. The implementation and final verification are complete.
+- Pre-existing `.code0/tasks/6b34d4a01e966c2ba1d8ce92.md` contains merge conflict markers from earlier commits; left untouched as Code0 metadata.
+- `client/dist/` was tracked in an earlier commit and updated locally by `npm run build`.
+- In `server/.env`, `MONGO_URI` and `MONGO_URI_TEST` point to different databases (`incidentdesk_test` is isolated for tests). Do not record connection strings or credentials in docs. Adding an explicit database name path on `MONGO_URI` (e.g., `/incidentdesk`) is recommended in `README.md`.
+- Express resets `req.baseUrl` when a sub-router forwards an error to error middleware, so error request logs may print the sub-route template (e.g., `POST /register 409`) without raw parameters or sensitive data.
+- `docs/CODE0_LOG.md` leaves the **"What I verified"** field blank for the user per `docs/RULES.md`.
 
 ## Decisions
 
-- Test DB strategy: local isolated `MONGO_URI_TEST`.
-- Open-by-severity: count strictly `Open`.
-- Assignment dropdown: include all users.
+- Test DB strategy: isolated `MONGO_URI_TEST` (`incidentdesk_test`).
+- Open-by-severity: count strictly `status === "Open"`.
+- Assignment dropdown: include all users (`engineer` and `admin`).
+- Mongoose upgraded from `^8.9.5` to `^9.14.2` to clear the two critical `mongodb` driver advisories; all updates use `{ returnDocument: "after" }`.

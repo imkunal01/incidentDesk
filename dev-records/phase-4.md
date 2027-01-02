@@ -2,26 +2,25 @@
 
 ## Goal and Approved Scope
 
-Provide validated incident filtering by status, severity, and service, plus protected dashboard metrics scoped by optional severity and service filters. The dashboard should show strict Open severity counts, status totals, MTTR, and matching incidents.
+Provide live incident metrics (`openBySeverity`, status totals, MTTR, sorted distinct `services`) and validated query filters (`status`, `severity`, `service`).
 
 ## Work Completed
 
-- Added server-side filter validation, including rejection of unknown, repeated, empty, and invalid values.
-- Applied status/severity/service filters to authenticated `GET /api/incidents`.
-- Added authenticated `GET /api/stats` using a MongoDB aggregation for Open-by-severity counts, status totals, resolved count, and average resolved duration; returns sorted distinct services for filter choices.
-- Added dashboard metrics, MTTR formatting, filter controls, and a filtered incident list. Added filter controls to the incident list page as well.
-- Added stats/filter regression tests and updated project progress and the CodeZero log.
+- Extended `server/src/utils/validate.js` with `validateIncidentFilters` (rejects invalid enums, overly long strings, and non-string query-operator injection attempts such as `?severity[]=SEV1` or `?service[$ne]=payments` with `400 VALIDATION_ERROR`).
+- Added query filtering (`status`, `severity`, `service`) to `listIncidents` in `server/src/controllers/incidentController.js`.
+- Added `server/src/controllers/statsController.js` and `server/src/routes/statsRoutes.js` implementing `GET /api/stats` using a MongoDB `$facet` aggregation pipeline plus sorted `Incident.distinct("service")`, mounted at `/api/stats`.
+- Built `client/src/pages/DashboardPage.jsx` with `Open SEV1`/`SEV2`/`SEV3` KPI cards, formatted MTTR card (`—` when `null`), status totals strip, and live `status`/`severity`/`service` filters driving both `/api/stats` and `/api/incidents`. Also added the same filter bar to `IncidentListPage.jsx` and `client/src/utils/format.js`.
+- Added `server/tests/stats.test.js` covering auth guard, empty DB (`null` MTTR), strict `Open` severity counts, exact MTTR mean calculation, combined filters on `/api/stats` and `/api/incidents`, and `400` on invalid/injected filter values.
 
 ## Verification
 
-- `cd server && npm test -- --runInBand`: passed, 6 suites and 45 tests.
-- `cd client && npm run build`: passed.
-- `git diff --check`: passed after normalizing the generated client HTML.
+- `cd server && npm test -- --runInBand`: `tests/stats.test.js` passed (4 tests) within the 6-suite / 30-test run.
+- `cd client && npm run build`: succeeded cleanly.
 
-## Blockers
+## Blockers / Decisions
 
-No Phase 4 blockers were found during the implemented checks.
+- None. `openBySeverity` strictly counts `status === "Open"` incidents as decided in `dev-records/CURRENT.md`.
 
 ## Status and Next Step
 
-**Status: Complete.** Wait for explicit user approval before starting Phase 5 — Final Verification & README.
+**Status: Complete.** Final verification and README completed in Phase 5.

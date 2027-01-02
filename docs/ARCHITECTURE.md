@@ -94,7 +94,7 @@ Frigga Clouds/
 
 ## Planned Dependencies
 
-- **Server runtime:** `express`, `mongoose`, `cors`, `dotenv`, `bcryptjs`, `jsonwebtoken`, `express-rate-limit`
+- **Server runtime:** `express`, `mongoose`, `cors`, `dotenv`, `bcryptjs`, `jsonwebtoken`
 - **Server dev/test:** `jest`, `supertest` (plus test DB strategy confirmed in Phase 0: local `MONGO_URI_TEST` or `mongodb-memory-server`)
 - **Client runtime:** `react`, `react-dom`, `react-router-dom`
 - **Client dev:** `vite`, `@vitejs/plugin-react`
@@ -105,18 +105,12 @@ Frigga Clouds/
 - `PORT` — HTTP server port (e.g., `5000`)
 - `MONGO_URI` — MongoDB connection string for app & seed script
 - `MONGO_URI_TEST` — MongoDB connection string used by Jest tests (isolated test database)
-- `JWT_SECRET` — random secret of at least 32 bytes for signing/verifying JWTs (required)
-- `JWT_EXPIRES_IN` — required token lifetime from 1 second to 24 hours (e.g., `1d`)
+- `JWT_SECRET` — strong secret for signing/verifying JWTs (required; app fails fast if missing)
+- `JWT_EXPIRES_IN` — token lifetime (e.g., `1d`)
 - `CLIENT_ORIGIN` — allowed CORS origin (e.g., `http://localhost:5173`)
 - `ADMIN_NAME` — display name for seeded admin
 - `ADMIN_EMAIL` — email for seeded admin
 - `ADMIN_PASSWORD` — password for seeded admin (minimum 8 chars)
-
-Registration and login endpoints are rate-limited to 10 attempts per client IP per 15 minutes. JWTs use HS256 and expire within 24 hours. The React client stores the bearer token in `localStorage`; protect the UI from cross-site scripting. Admin seeding connects to `MONGO_URI`; set that variable to the intended database before running the seed command. For test-only seeding, explicitly set `MONGO_URI` to the isolated test database URI.
-
-The default rate-limit store is in-memory and counts the address Express sees. Deployments behind a reverse proxy must configure trusted proxy addresses correctly; multi-instance deployments need a shared rate-limit store.
-
-The default rate-limit store is in-memory and counts the address Express sees. Deployments behind a reverse proxy must configure trusted proxy addresses correctly; multi-instance deployments need a shared rate-limit store.
 
 ### `client/.env.example`
 - `VITE_API_URL` — backend base URL (e.g., `http://localhost:5000/api`)

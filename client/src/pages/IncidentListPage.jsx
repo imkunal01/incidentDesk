@@ -1,81 +1,405 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { apiRequest } from "../api/client.js";
-import IncidentFilters from "../components/IncidentFilters.jsx";
-import IncidentResults from "../components/IncidentResults.jsx";
-import Layout from "../components/Layout.jsx";
+import { api } from "../api/client.js";
+import Avatar from "../components/Avatar.jsx";
+import {
+  IconBoard,
+  IconList,
+  IconPlus,
+  IconSearch,
+  IconZap,
+} from "../components/Icons.jsx";
+import { SeverityBadge, StatusBadge } from "../components/StatusBadge.jsx";
+import {
+  formatDateTime,
+  formatRelativeTime,
+  shortId,
+} from "../utils/format.js";
 
-const EMPTY_FILTERS = { status: "", severity: "", service: "" };
-
-function queryString(filters) {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(filters)) {
-    if (value) params.set(key, value);
+function buildQuery(params) {
+  const sp = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value) sp.set(key, value);
   }
-  const query = params.toString();
-  return query ? `?${query}` : "";
+  const str = sp.toString();
+  return str ? `?${str}` : "";
 }
 
-function IncidentListPage() {
-  const [incidents, setIncidents] = useState([]);
+const BOARD_COLUMNS = [
+  { status: "Open", label: "Open", cls: "col-open" },
+  { status: "Acknowledged", label: "Acknowledged", cls: "col-ack" },
+  { status: "Resolved", label: "Resolved", cls: "col-res" },
+];
+
+export default function IncidentListPage() {
+  const [viewMode, setViewMode] = useState("list");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [severityFilter, setSeverityFilter] = useState("");
+  const [serviceFilter, setServiceFilter] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+
   const [services, setServices] = useState([]);
-  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [incidents, setIncidents] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
+  const [ackingId, setAckingId] = useState("");
+  const [reloadTick, setReloadTick] = useState(0);
+
+  const hasFilters = Boolean(
+    statusFilter || severityFilter || serviceFilter || searchQuery.trim(),
+  );
+
+  // In board view we always load all statuses so all three columns are populated.
+  const effectiveStatus = viewMode === "board" ? "" : statusFilter;
+
+  const query = useMemo(
+    () =>
+      buildQuery({
+        status: effectiveStatus,
+        severity: severityFilter,
+        service: serviceFilter,
+      }),
+    [effectiveStatus, severityFilter, serviceFilter],
+  );
 
   useEffect(() => {
-    let active = true;
-    setIsLoading(true);
+    const controller = new AbortController();
+    api
+      .get("/stats", { signal: controller.signal })
+      .then((data) => setServices(data.stats.services || []))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [reloadTick]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
     setError("");
 
-    Promise.all([
-      apiRequest(`/incidents${queryString(filters)}`),
-      apiRequest("/stats"),
-    ])
-      .then(([incidentData, statsData]) => {
-        if (!active) return;
-        setIncidents(incidentData.incidents);
-        setServices(statsData.stats.services);
-      })
-      .catch((requestError) => {
-        if (active) setError(requestError.message);
+    api
+      .get(`/incidents${query}`, { signal: controller.signal })
+      .then((data) => setIncidents(data.incidents))
+      .catch((err) => {
+        if (err.name !== "AbortError") {
+          setError(err.message || "Unable to load incidents.");
+        }
       })
       .finally(() => {
-        if (active) setIsLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       });
 
-    return () => {
-      active = false;
-    };
-  }, [filters]);
+    return () => controller.abort();
+  }, [query, reloadTick]);
 
-  function changeFilter(field, value) {
-    setFilters((current) => ({ ...current, [field]: value }));
+  const handleQuickAck = useCallback(async (incidentId) => {
+    setAckingId(incidentId);
+    setError("");
+    try {
+      await api.patch(`/incidents/${incidentId}/acknowledge`);
+      setReloadTick((n) => n + 1);
+      window.dispatchEvent(new Event("incidentdesk:updated"));
+    } catch (err) {
+      setError(err.message || "Unable to acknowledge incident.");
+    } finally {
+      setAckingId("");
+    }
+  }, []);
+
+  const visibleIncidents = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return incidents;
+    return incidents.filter((inc) => {
+      return (
+        shortId(inc.id).toLowerCase().includes(q) ||
+        inc.title.toLowerCase().includes(q) ||
+        inc.service.toLowerCase().includes(q) ||
+        (inc.createdBy?.name || "").toLowerCase().includes(q) ||
+        (inc.assignee?.name || "").toLowerCase().includes(q)
+      );
+    });
+  }, [incidents, searchQuery]);
+
+  function clearFilters() {
+    setStatusFilter("");
+    setSeverityFilter("");
+    setServiceFilter("");
+    setSearchQuery("");
   }
 
   return (
-    <Layout>
-      <section className="content-card wide-card">
-        <div className="page-heading">
-          <div>
-            <p className="eyebrow">All incidents</p>
-            <h1>Incident list</h1>
+    <div className="page-stack">
+      <div className="page-head">
+        <div>
+          <p className="eyebrow">INCIDENT QUEUE</p>
+          <h1>All incidents</h1>
+          <p className="page-subtitle">
+            Triage production issues in list or Kanban board view.
+          </p>
+        </div>
+
+        <div className="head-actions">
+          <div className="view-toggle" role="group" aria-label="View mode">
+            <button
+              type="button"
+              className={`toggle-btn${viewMode === "list" ? " is-active" : ""}`}
+              onClick={() => setViewMode("list")}
+              aria-pressed={viewMode === "list"}
+            >
+              <IconList size={14} />
+              <span>List</span>
+            </button>
+            <button
+              type="button"
+              className={`toggle-btn${viewMode === "board" ? " is-active" : ""}`}
+              onClick={() => setViewMode("board")}
+              aria-pressed={viewMode === "board"}
+            >
+              <IconBoard size={14} />
+              <span>Board</span>
+            </button>
           </div>
-          <Link className="button-link" to="/incidents/new">
-            Create incident
+          <Link className="btn btn-primary" to="/incidents/new">
+            <IconPlus size={15} />
+            <span>Report incident</span>
           </Link>
         </div>
-        <IncidentFilters
-          filters={filters}
-          services={services}
-          onChange={changeFilter}
-          onClear={() => setFilters(EMPTY_FILTERS)}
-        />
-        {error && <p className="error">{error}</p>}
-        <IncidentResults incidents={incidents} isLoading={isLoading} />
+      </div>
+
+      {error && (
+        <div className="alert alert-error" role="alert">
+          {error}
+        </div>
+      )}
+
+      <section className="card toolbar-card">
+        {viewMode === "list" ? (
+          <div className="segmented" role="tablist" aria-label="Filter by status">
+            {["", "Open", "Acknowledged", "Resolved"].map((value) => (
+              <button
+                key={value || "all"}
+                type="button"
+                role="tab"
+                aria-selected={statusFilter === value}
+                className={`seg-tab${statusFilter === value ? " is-active" : ""}`}
+                onClick={() => setStatusFilter(value)}
+              >
+                {value || "All"}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <span className="board-hint">
+            Grouped by lifecycle stage · <strong className="tabular">{visibleIncidents.length}</strong> shown
+          </span>
+        )}
+
+        <div className="queue-filters">
+          <div className="search-box">
+            <IconSearch size={14} />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search title, ID, owner…"
+              aria-label="Search incidents"
+            />
+          </div>
+
+          <select
+            value={severityFilter}
+            onChange={(e) => setSeverityFilter(e.target.value)}
+            aria-label="Filter by severity"
+          >
+            <option value="">All severities</option>
+            <option value="SEV1">SEV1</option>
+            <option value="SEV2">SEV2</option>
+            <option value="SEV3">SEV3</option>
+          </select>
+
+          <select
+            value={serviceFilter}
+            onChange={(e) => setServiceFilter(e.target.value)}
+            aria-label="Filter by service"
+          >
+            <option value="">All services</option>
+            {services.map((svc) => (
+              <option key={svc} value={svc}>
+                {svc}
+              </option>
+            ))}
+          </select>
+
+          {hasFilters && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={clearFilters}
+            >
+              Reset
+            </button>
+          )}
+        </div>
       </section>
-    </Layout>
+
+      {loading && visibleIncidents.length === 0 ? (
+        <section className="card empty-state">
+          <div className="spinner" aria-hidden="true" />
+          <p>Loading incident queue…</p>
+        </section>
+      ) : viewMode === "list" ? (
+        <section className="card queue-card">
+          {visibleIncidents.length === 0 ? (
+            <div className="empty-state">
+              <span className="empty-icon">
+                <IconZap size={20} />
+              </span>
+              <h3>{hasFilters ? "No incidents match your filters" : "No incidents yet"}</h3>
+              <p>
+                {hasFilters
+                  ? "Adjust or clear filters to view the full queue."
+                  : "Create an incident to get started."}
+              </p>
+              {hasFilters ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={clearFilters}
+                >
+                  Reset filters
+                </button>
+              ) : (
+                <Link className="btn btn-primary btn-sm" to="/incidents/new">
+                  <IconPlus size={14} />
+                  <span>Report incident</span>
+                </Link>
+              )}
+            </div>
+          ) : (
+            <ul className="incident-list">
+              {visibleIncidents.map((inc) => (
+                <li
+                  key={inc.id}
+                  className={`incident-row row-sev-${inc.severity.toLowerCase()}`}
+                >
+                  <div className="row-main">
+                    <div className="row-meta-top">
+                      <span className="row-id mono">{shortId(inc.id)}</span>
+                      <SeverityBadge severity={inc.severity} />
+                      <span className="service-chip mono">{inc.service}</span>
+                    </div>
+                    <Link className="row-title" to={`/incidents/${inc.id}`}>
+                      {inc.title}
+                    </Link>
+                    <span className="row-sub">
+                      Reported by {inc.createdBy?.name || "Unknown"} ·{" "}
+                      {formatDateTime(inc.createdAt)}
+                    </span>
+                  </div>
+
+                  <div className="row-right">
+                    <StatusBadge status={inc.status} />
+                    <div className="row-assignee">
+                      {inc.assignee ? (
+                        <>
+                          <Avatar name={inc.assignee.name} size="xs" />
+                          <span>{inc.assignee.name}</span>
+                        </>
+                      ) : (
+                        <span className="unassigned-label">Unassigned</span>
+                      )}
+                    </div>
+                    {inc.status === "Open" ? (
+                      <button
+                        type="button"
+                        className="btn btn-ack btn-xs"
+                        onClick={() => handleQuickAck(inc.id)}
+                        disabled={ackingId === inc.id}
+                      >
+                        {ackingId === inc.id ? "Acking…" : "Acknowledge"}
+                      </button>
+                    ) : (
+                      <Link
+                        className="btn btn-ghost btn-xs row-open-link"
+                        to={`/incidents/${inc.id}`}
+                      >
+                        Open
+                      </Link>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : (
+        <section className="kanban-grid" aria-label="Incident board">
+          {BOARD_COLUMNS.map((col) => {
+            const items = visibleIncidents.filter(
+              (inc) => inc.status === col.status,
+            );
+            return (
+              <div key={col.status} className={`kanban-col ${col.cls}`}>
+                <header className="kanban-head">
+                  <span className="kanban-dot" aria-hidden="true" />
+                  <h2>{col.label}</h2>
+                  <span className="kanban-count tabular">{items.length}</span>
+                </header>
+
+                <div className="kanban-cards">
+                  {items.length === 0 ? (
+                    <div className="kanban-empty">No {col.label.toLowerCase()} incidents</div>
+                  ) : (
+                    items.map((inc) => (
+                      <article
+                        key={inc.id}
+                        className={`kanban-card row-sev-${inc.severity.toLowerCase()}`}
+                      >
+                        <div className="kc-top">
+                          <span className="row-id mono">{shortId(inc.id)}</span>
+                          <SeverityBadge severity={inc.severity} />
+                        </div>
+                        <Link className="kc-title" to={`/incidents/${inc.id}`}>
+                          {inc.title}
+                        </Link>
+                        <div className="kc-tags">
+                          <span className="service-chip mono">{inc.service}</span>
+                        </div>
+                        <div className="kc-foot">
+                          <div className="kc-owner">
+                            {inc.assignee ? (
+                              <>
+                                <Avatar name={inc.assignee.name} size="xs" />
+                                <span>{inc.assignee.name}</span>
+                              </>
+                            ) : (
+                              <span className="unassigned-label">Unassigned</span>
+                            )}
+                          </div>
+                          <span className="row-time tabular">
+                            {formatRelativeTime(inc.createdAt)}
+                          </span>
+                        </div>
+                        {inc.status === "Open" && (
+                          <button
+                            type="button"
+                            className="btn btn-ack btn-xs btn-block kc-ack"
+                            onClick={() => handleQuickAck(inc.id)}
+                            disabled={ackingId === inc.id}
+                          >
+                            {ackingId === inc.id ? "Acknowledging…" : "Acknowledge"}
+                          </button>
+                        )}
+                      </article>
+                    ))
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      )}
+    </div>
   );
 }
-
-export default IncidentListPage;

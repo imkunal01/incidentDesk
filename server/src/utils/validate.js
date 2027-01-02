@@ -1,147 +1,242 @@
 const mongoose = require("mongoose");
 const AppError = require("./AppError");
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MAX_BCRYPT_BYTES = 72;
+const SEVERITIES = ["SEV1", "SEV2", "SEV3"];
+const STATUSES = ["Open", "Acknowledged", "Resolved"];
+const OBJECT_ID_REGEX = /^[a-fA-F0-9]{24}$/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function invalid(fields) {
-  throw new AppError(400, "VALIDATION_ERROR", "The provided data is invalid.", fields);
+function isPlainObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isValidObjectId(value) {
+  return (
+    typeof value === "string" &&
+    OBJECT_ID_REGEX.test(value) &&
+    mongoose.Types.ObjectId.isValid(value)
+  );
+}
+
+function assertValidObjectId(value, field = "id") {
+  if (!isValidObjectId(value)) {
+    throw new AppError(400, "INVALID_ID", "The provided ID is invalid.", [
+      { field, message: "Must be a valid 24-character hex ObjectId." },
+    ]);
+  }
 }
 
 function validateRegisterInput(body) {
-  const details = [];
-  const name = typeof body?.name === "string" ? body.name.trim() : "";
-  const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
-  const password = typeof body?.password === "string" ? body.password : "";
+  if (!isPlainObject(body)) {
+    throw new AppError(400, "VALIDATION_ERROR", "Request body must be a JSON object.");
+  }
 
-  if (!name || name.length > 80) {
-    details.push({ field: "name", message: "Must be between 1 and 80 characters." });
+  const details = [];
+  let name = "";
+  let email = "";
+  let password = "";
+
+  if (typeof body.name !== "string" || body.name.trim().length === 0) {
+    details.push({ field: "name", message: "Name is required." });
+  } else if (body.name.trim().length > 80) {
+    details.push({ field: "name", message: "Name must be at most 80 characters." });
+  } else {
+    name = body.name.trim();
   }
-  if (!EMAIL_PATTERN.test(email) || email.length > 254) {
-    details.push({ field: "email", message: "Must be a valid email address." });
+
+  if (typeof body.email !== "string" || body.email.trim().length === 0) {
+    details.push({ field: "email", message: "Email is required." });
+  } else {
+    const normalizedEmail = body.email.trim().toLowerCase();
+    if (normalizedEmail.length > 254 || !EMAIL_REGEX.test(normalizedEmail)) {
+      details.push({ field: "email", message: "Must be a valid email address." });
+    } else {
+      email = normalizedEmail;
+    }
   }
-  if (
-    password.length < 8 ||
-    Buffer.byteLength(password, "utf8") > MAX_BCRYPT_BYTES
-  ) {
-    details.push({ field: "password", message: "Must be 8 or more characters and at most 72 bytes." });
+
+  if (typeof body.password !== "string" || body.password.length < 8) {
+    details.push({
+      field: "password",
+      message: "Password must be at least 8 characters.",
+    });
+  } else if (body.password.length > 128) {
+    details.push({
+      field: "password",
+      message: "Password must be at most 128 characters.",
+    });
+  } else {
+    password = body.password;
   }
-  if (details.length) {
-    invalid(details);
+
+  if (details.length > 0) {
+    throw new AppError(400, "VALIDATION_ERROR", "Invalid registration data.", details);
   }
 
   return { name, email, password };
 }
 
 function validateLoginInput(body) {
-  const details = [];
-  const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
-  const password = typeof body?.password === "string" ? body.password : "";
+  if (!isPlainObject(body)) {
+    throw new AppError(400, "VALIDATION_ERROR", "Request body must be a JSON object.");
+  }
 
-  if (!EMAIL_PATTERN.test(email) || email.length > 254) {
-    details.push({ field: "email", message: "Must be a valid email address." });
+  const details = [];
+  let email = "";
+  let password = "";
+
+  if (typeof body.email !== "string" || body.email.trim().length === 0) {
+    details.push({ field: "email", message: "Email is required." });
+  } else {
+    const normalizedEmail = body.email.trim().toLowerCase();
+    if (normalizedEmail.length > 254 || !EMAIL_REGEX.test(normalizedEmail)) {
+      details.push({ field: "email", message: "Must be a valid email address." });
+    } else {
+      email = normalizedEmail;
+    }
   }
-  if (!password || Buffer.byteLength(password, "utf8") > MAX_BCRYPT_BYTES) {
-    details.push({ field: "password", message: "Must be provided and at most 72 bytes." });
+
+  if (typeof body.password !== "string" || body.password.length === 0) {
+    details.push({ field: "password", message: "Password is required." });
+  } else {
+    password = body.password;
   }
-  if (details.length) {
-    invalid(details);
+
+  if (details.length > 0) {
+    throw new AppError(400, "VALIDATION_ERROR", "Invalid login data.", details);
   }
 
   return { email, password };
 }
 
-function validateIncidentInput(body) {
-  const details = [];
-  const title = typeof body?.title === "string" ? body.title.trim() : "";
-  const service = typeof body?.service === "string" ? body.service.trim() : "";
-  const severity = typeof body?.severity === "string" ? body.severity : "";
-  const description =
-    typeof body?.description === "string" ? body.description.trim() : "";
+function validateCreateIncidentInput(body) {
+  if (!isPlainObject(body)) {
+    throw new AppError(400, "VALIDATION_ERROR", "Request body must be a JSON object.");
+  }
 
-  if (!title || title.length > 120) {
-    details.push({ field: "title", message: "Must be between 1 and 120 characters." });
+  const details = [];
+  let title = "";
+  let service = "";
+  let severity = "";
+  let description = "";
+
+  if (typeof body.title !== "string" || body.title.trim().length === 0) {
+    details.push({ field: "title", message: "Title is required." });
+  } else if (body.title.trim().length > 120) {
+    details.push({ field: "title", message: "Title must be at most 120 characters." });
+  } else {
+    title = body.title.trim();
   }
-  if (!service || service.length > 80) {
-    details.push({ field: "service", message: "Must be between 1 and 80 characters." });
+
+  if (typeof body.service !== "string" || body.service.trim().length === 0) {
+    details.push({ field: "service", message: "Service is required." });
+  } else if (body.service.trim().length > 80) {
+    details.push({ field: "service", message: "Service must be at most 80 characters." });
+  } else {
+    service = body.service.trim();
   }
-  if (!["SEV1", "SEV2", "SEV3"].includes(severity)) {
-    details.push({ field: "severity", message: "Must be SEV1, SEV2, or SEV3." });
+
+  if (typeof body.severity !== "string" || !SEVERITIES.includes(body.severity)) {
+    details.push({
+      field: "severity",
+      message: "Must be SEV1, SEV2, or SEV3.",
+    });
+  } else {
+    severity = body.severity;
   }
-  if (!description || description.length > 2000) {
+
+  if (typeof body.description !== "string" || body.description.trim().length === 0) {
+    details.push({ field: "description", message: "Description is required." });
+  } else if (body.description.trim().length > 2000) {
     details.push({
       field: "description",
-      message: "Must be between 1 and 2000 characters.",
+      message: "Description must be at most 2000 characters.",
     });
+  } else {
+    description = body.description.trim();
   }
-  if (details.length) {
-    invalid(details);
+
+  if (details.length > 0) {
+    throw new AppError(400, "VALIDATION_ERROR", "Invalid incident data.", details);
   }
 
   return { title, service, severity, description };
 }
 
-function validateAssigneeInput(body) {
-  const assigneeId =
-    typeof body?.assigneeId === "string" ? body.assigneeId.trim() : "";
+function validateAssignInput(body) {
+  if (!isPlainObject(body)) {
+    throw new AppError(400, "VALIDATION_ERROR", "Request body must be a JSON object.");
+  }
 
-  if (!mongoose.isValidObjectId(assigneeId)) {
-    invalid([
-      {
-        field: "assigneeId",
-        message: "Must be a valid user ID.",
-      },
+  if (!isValidObjectId(body.assigneeId)) {
+    throw new AppError(400, "VALIDATION_ERROR", "Invalid assignee ID.", [
+      { field: "assigneeId", message: "Must be a valid user ObjectId." },
     ]);
   }
 
-  return { assigneeId };
+  return { assigneeId: body.assigneeId };
 }
 
-function validateIncidentFilters(query, allowedFields = ["status", "severity", "service"]) {
+function validateIncidentFilters(query, { allowStatus = true } = {}) {
   const details = [];
-  const filters = {};
-  const allowed = new Set(allowedFields);
+  const filter = {};
 
-  for (const field of Object.keys(query || {})) {
-    if (!allowed.has(field)) {
-      details.push({ field, message: "This filter is not supported." });
-    }
-  }
-
-  for (const field of allowedFields) {
-    if (query?.[field] === undefined) {
-      continue;
-    }
-    if (typeof query[field] !== "string") {
-      details.push({ field, message: "Must be provided once as a string." });
-      continue;
-    }
-
-    const value = query[field].trim();
-    if (!value) {
-      details.push({ field, message: "Must not be empty." });
-    } else if (field === "status" && !["Open", "Acknowledged", "Resolved"].includes(value)) {
-      details.push({ field, message: "Must be Open, Acknowledged, or Resolved." });
-    } else if (field === "severity" && !["SEV1", "SEV2", "SEV3"].includes(value)) {
-      details.push({ field, message: "Must be SEV1, SEV2, or SEV3." });
-    } else if (field === "service" && value.length > 80) {
-      details.push({ field, message: "Must be at most 80 characters." });
+  if (allowStatus && query.status !== undefined && query.status !== "") {
+    if (typeof query.status !== "string" || !STATUSES.includes(query.status)) {
+      details.push({
+        field: "status",
+        message: "Must be Open, Acknowledged, or Resolved.",
+      });
     } else {
-      filters[field] = value;
+      filter.status = query.status;
     }
   }
 
-  if (details.length) {
-    invalid(details);
+  if (query.severity !== undefined && query.severity !== "") {
+    if (typeof query.severity !== "string" || !SEVERITIES.includes(query.severity)) {
+      details.push({
+        field: "severity",
+        message: "Must be SEV1, SEV2, or SEV3.",
+      });
+    } else {
+      filter.severity = query.severity;
+    }
   }
 
-  return filters;
+  if (query.service !== undefined && query.service !== "") {
+    if (typeof query.service !== "string") {
+      details.push({
+        field: "service",
+        message: "Service filter must be a string.",
+      });
+    } else {
+      const trimmed = query.service.trim();
+      if (trimmed.length > 80) {
+        details.push({
+          field: "service",
+          message: "Service filter must be at most 80 characters.",
+        });
+      } else if (trimmed.length > 0) {
+        filter.service = trimmed;
+      }
+    }
+  }
+
+  if (details.length > 0) {
+    throw new AppError(400, "VALIDATION_ERROR", "Invalid query filters.", details);
+  }
+
+  return filter;
 }
 
 module.exports = {
-  validateAssigneeInput,
-  validateIncidentFilters,
-  validateIncidentInput,
-  validateLoginInput,
+  SEVERITIES,
+  STATUSES,
+  isValidObjectId,
+  assertValidObjectId,
   validateRegisterInput,
+  validateLoginInput,
+  validateCreateIncidentInput,
+  validateAssignInput,
+  validateIncidentFilters,
 };

@@ -1,25 +1,22 @@
-import { Link, Navigate, useLocation } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 
-function ProtectedRoute({ children }) {
-  const { user, isLoading, error } = useAuth();
+export default function ProtectedRoute({ children }) {
+  const { isAuthenticated, loading } = useAuth();
   const location = useLocation();
 
-  if (isLoading) {
-    return <p className="page-message">Loading your account...</p>;
-  }
-  if (error) {
+  if (loading) {
     return (
-      <main className="auth-card">
-        <p role="alert" className="error">{error}</p>
-        <Link to="/login">Sign in again</Link>
-      </main>
+      <div className="fullscreen-loading" role="status" aria-live="polite">
+        <div className="loading-indicator" aria-hidden="true" />
+        <span>Loading workspace…</span>
+      </div>
     );
   }
-  if (!user) {
+
+  if (!isAuthenticated) {
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
+
   return children;
 }
-
-export default ProtectedRoute;

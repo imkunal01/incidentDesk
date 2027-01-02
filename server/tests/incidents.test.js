@@ -1,148 +1,152 @@
 const mongoose = require("mongoose");
 const request = require("supertest");
 const app = require("../src/app");
-const User = require("../src/models/User");
 const Incident = require("../src/models/Incident");
-const { signToken } = require("../src/utils/jwt");
-require("./setup");
+const User = require("../src/models/User");
+const { createTestUser } = require("./helpers");
+const { clearCollections } = require("./setup");
 
-async function createEngineer(name = "Incident Engineer") {
-  const user = await User.create({
-    name,
-    email: `incident-${Date.now()}-${Math.random()}@example.com`,
-    passwordHash: "not-used-in-api-tests",
-    role: "engineer",
-  });
-  return { user, token: signToken(user._id.toString()) };
-}
+describe("Incidents core API (/api/incidents)", () => {
+  let engineer;
 
-describe("incident core API", () => {
   beforeEach(async () => {
-    await Incident.deleteMany({});
+    await clearCollections(Incident, User);
+    engineer = await createTestUser({
+      name: "Alice",
+      email: "alice@example.com",
+      role: "engineer",
+    });
   });
 
-  afterAll(async () => {
-    await Incident.deleteMany({});
-    await User.deleteMany({ email: /^incident-/ });
+  test("requires authentication on create, list, and detail routes", async () => {
+    const validId = new mongoose.Types.ObjectId().toString();
+    const createRes = await request(app).post("/api/incidents").send({});
+    const listRes = await request(app).get("/api/incidents");
+    const getRes = await request(app).get(`/api/incidents/${validId}`);
+
+    expect(createRes.status).toBe(401);
+    expect(listRes.status).toBe(401);
+    expect(getRes.status).toBe(401);
   });
 
-  test("creates a valid incident for an authenticated user", async () => {
-    const { token, user } = await createEngineer();
-    const response = await request(app)
+  test("POST /api/incidents creates an Open unassigned incident with created timeline entry", async () => {
+    const res = await request(app)
       .post("/api/incidents")
-      .set("Authorization", `Bearer ${token}`)
+      .set("Authorization", `Bearer ${engineer.token}`)
       .send({
-        title: "Checkout failures",
-        service: "payments",
+        title: "  Checkout latency spike  ",
+        service: "  payments ",
         severity: "SEV1",
-        description: "Payment requests are failing.",
+        description: "P99 latency exceeded 4s in us-east.",
+        status: "Resolved",
+        assignee: engineer.user._id.toString(),
       });
 
-    expect(response.status).toBe(201);
-    expect(response.body.incident).toMatchObject({
-      title: "Checkout failures",
+    expect(res.status).toBe(201);
+    const { incident } = res.body;
+    expect(incident).toMatchObject({
+      title: "Checkout latency spike",
       service: "payments",
       severity: "SEV1",
+      description: "P99 latency exceeded 4s in us-east.",
       status: "Open",
       assignee: null,
+      acknowledgedAt: null,
+      resolvedAt: null,
     });
-    expect(response.body.incident.createdBy.name).toBe(user.name);
+    expect(incident.createdBy).toMatchObject({
+      id: engineer.user._id.toString(),
+      name: "Alice",
+      email: "alice@example.com",
+      role: "engineer",
+    });
+    expect(incident.timeline).toHaveLength(1);
+    expect(incident.timeline[0].action).toBe("created");
+    expect(incident.timeline[0].by.id).toBe(engineer.user._id.toString());
+    expect(incident.timeline[0].at).toBeDefined();
   });
 
-  test("rejects invalid and unauthenticated incident creation", async () => {
-    const invalid = await request(app)
+  test("POST /api/incidents rejects invalid input with 400", async () => {
+    const res = await request(app)
       .post("/api/incidents")
-      .set("Authorization", `Bearer ${(await createEngineer()).token}`)
-      .send({ title: "", service: "", severity: "SEV4", description: "" });
-
-    expect(invalid.status).toBe(400);
-    expect(invalid.body.error.code).toBe("VALIDATION_ERROR");
-
-    const unauthenticated = await request(app)
-      .post("/api/incidents")
+      .set("Authorization", `Bearer ${engineer.token}`)
       .send({
-        title: "Valid",
-        service: "api",
-        severity: "SEV3",
-        description: "Valid incident.",
+        title: "",
+        service: "payments",
+        severity: "SEV9",
+        description: "   ",
       });
-    expect(unauthenticated.status).toBe(401);
-  });
 
-  test("lists incidents newest first", async () => {
-    const { token } = await createEngineer();
-    const oldIncident = await Incident.create({
-      title: "Older",
-      service: "auth",
-      severity: "SEV3",
-      description: "Older description",
-      createdBy: (await createEngineer("Older Reporter")).user._id,
-    });
-    oldIncident.createdAt = new Date("2025-01-01T00:00:00.000Z");
-    await oldIncident.save();
-
-    const newIncident = await Incident.create({
-      title: "Newer",
-      service: "payments",
-      severity: "SEV1",
-      description: "Newer description",
-      createdBy: (await createEngineer("Newer Reporter")).user._id,
-    });
-
-    const response = await request(app)
-      .get("/api/incidents")
-      .set("Authorization", `Bearer ${token}`);
-
-    expect(response.status).toBe(200);
-    expect(response.body.incidents.map(({ title }) => title)).toEqual([
-      "Newer",
-      "Older",
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("VALIDATION_ERROR");
+    expect(res.body.error.details.map((d) => d.field).sort()).toEqual([
+      "description",
+      "severity",
+      "title",
     ]);
   });
 
-  test("returns incident detail with a populated reporter and assignee", async () => {
-    const { token, user } = await createEngineer();
-    const incident = await Incident.create({
-      title: "API latency",
-      service: "api",
-      severity: "SEV2",
-      description: "API responses are slow.",
-      createdBy: user._id,
-      assignee: null,
+  test("GET /api/incidents returns incidents newest first", async () => {
+    const first = await Incident.create({
+      title: "First incident",
+      service: "auth",
+      severity: "SEV3",
+      description: "Older issue",
+      createdBy: engineer.user._id,
+      createdAt: new Date("2026-12-01T10:00:00Z"),
+      updatedAt: new Date("2026-12-01T10:00:00Z"),
+    });
+    const second = await Incident.create({
+      title: "Second incident",
+      service: "payments",
+      severity: "SEV1",
+      description: "Newer issue",
+      createdBy: engineer.user._id,
+      createdAt: new Date("2026-12-02T10:00:00Z"),
+      updatedAt: new Date("2026-12-02T10:00:00Z"),
     });
 
-    const response = await request(app)
-      .get(`/api/incidents/${incident._id}`)
-      .set("Authorization", `Bearer ${token}`);
+    const res = await request(app)
+      .get("/api/incidents")
+      .set("Authorization", `Bearer ${engineer.token}`);
 
-    expect(response.status).toBe(200);
-    expect(response.body.incident.title).toBe("API latency");
-    expect(response.body.incident.createdBy.name).toBe(user.name);
-    expect(response.body.incident.assignee).toBeNull();
+    expect(res.status).toBe(200);
+    expect(res.body.incidents.map((i) => i.id)).toEqual([
+      second._id.toString(),
+      first._id.toString(),
+    ]);
+    expect(res.body.incidents[0].createdBy.name).toBe("Alice");
   });
 
-  test("rejects invalid IDs, missing incidents, and unauthenticated detail reads", async () => {
-    const { token } = await createEngineer();
+  test("GET /api/incidents/:id returns incident, 400 on invalid ID, and 404 on missing ID", async () => {
+    const created = await request(app)
+      .post("/api/incidents")
+      .set("Authorization", `Bearer ${engineer.token}`)
+      .send({
+        title: "Database pool saturation",
+        service: "billing",
+        severity: "SEV2",
+        description: "Connections maxed out.",
+      });
+    const id = created.body.incident.id;
+
+    const found = await request(app)
+      .get(`/api/incidents/${id}`)
+      .set("Authorization", `Bearer ${engineer.token}`);
+    expect(found.status).toBe(200);
+    expect(found.body.incident.id).toBe(id);
 
     const invalid = await request(app)
-      .get("/api/incidents/not-an-id")
-      .set("Authorization", `Bearer ${token}`);
+      .get("/api/incidents/not-an-id-12")
+      .set("Authorization", `Bearer ${engineer.token}`);
     expect(invalid.status).toBe(400);
     expect(invalid.body.error.code).toBe("INVALID_ID");
 
+    const missingId = new mongoose.Types.ObjectId().toString();
     const missing = await request(app)
-      .get(`/api/incidents/${new mongoose.Types.ObjectId()}`)
-      .set("Authorization", `Bearer ${token}`);
+      .get(`/api/incidents/${missingId}`)
+      .set("Authorization", `Bearer ${engineer.token}`);
     expect(missing.status).toBe(404);
-
-    const incident = await Incident.create({
-      title: "Protected",
-      service: "api",
-      severity: "SEV3",
-      description: "Authentication required.",
-      createdBy: (await createEngineer()).user._id,
-    });
-    const unauthenticated = await request(app).get(`/api/incidents/${incident._id}`);
-    expect(unauthenticated.status).toBe(401);
+    expect(missing.body.error.code).toBe("NOT_FOUND");
   });
 });

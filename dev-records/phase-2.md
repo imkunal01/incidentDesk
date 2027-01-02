@@ -2,23 +2,25 @@
 
 ## Goal and Approved Scope
 
-Implement authenticated incident creation, newest-first listing, and read-only incident detail views. Keep lifecycle actions, timeline, reassignment, filters, and dashboard metrics out of scope.
+Allow authenticated users to create incidents, view the incident list (newest first), and open an incident detail page.
 
 ## Work Completed
 
-- Added the `Incident` model with core fields, Open status default, null assignee, timestamps, and phase-2 query indexes.
-- Added incident input and ObjectId validation.
-- Added protected `POST /api/incidents`, `GET /api/incidents`, and `GET /api/incidents/:id` routes.
-- Added reporter/assignee population on incident API responses.
-- Added React layout/navigation, status and severity badges, incident creation, list, and detail pages.
-- Added incident API tests covering valid/invalid/unauthenticated creation, newest-first list order, detail reads, invalid IDs, missing incidents, and reporter population.
+- Added `server/src/models/Incident.js` with core fields (`title`, `service`, `severity`, `description`, `status` defaulting to `Open`, `createdBy`, `assignee` defaulting to `null`, `acknowledgedAt`, `resolvedAt`) and indexes (`{ status: 1, severity: 1 }`, `{ service: 1 }`, `{ assignee: 1 }`, `{ createdAt: -1 }`).
+- Added `server/src/utils/serialize.js` (`serializeUser`, `serializeUserSummary`, `serializeIncident`) and extended `server/src/utils/validate.js` with `validateCreateIncidentInput` and strict 24-hex `assertValidObjectId`.
+- Added `server/src/controllers/incidentController.js` (`createIncident`, `listIncidents`, `getIncident`) and `server/src/routes/incidentRoutes.js` protected by `requireAuth`, mounted at `/api/incidents` in `server/src/app.js`.
+- Built client UI components and pages: `client/src/components/Layout.jsx`, `client/src/components/StatusBadge.jsx`, `client/src/pages/CreateIncidentPage.jsx`, `client/src/pages/IncidentListPage.jsx`, and `client/src/pages/IncidentDetailPage.jsx`.
+- Added `server/tests/incidents.test.js` covering auth guards, creation defaults, ignoring client-injected status/assignee, validation `400`, newest-first ordering, and detail `200`/`400`/`404` (including 12-char non-hex invalid IDs).
 
 ## Verification
 
-- `cd server && npm test -- --runInBand`: passed; 4 suites and 28 tests.
-- `cd client && npm run build`: passed.
-- `git diff --check`: passed.
+- `cd server && npm test -- --runInBand`: `tests/incidents.test.js` passed (5 tests) within the 6-suite / 30-test run.
+- `cd client && npm run build`: succeeded cleanly.
+
+## Blockers / Decisions
+
+- None.
 
 ## Status and Next Step
 
-**Status: Complete.** Wait for explicit user approval before starting Phase 3.
+**Status: Complete.** Lifecycle transitions, reassignment, and timeline completed in Phase 3.

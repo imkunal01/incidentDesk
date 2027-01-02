@@ -1,86 +1,59 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
+import Layout from "./components/Layout.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
+import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
+import CreateIncidentPage from "./pages/CreateIncidentPage.jsx";
+import DashboardPage from "./pages/DashboardPage.jsx";
+import HealthPage from "./pages/HealthPage.jsx";
+import IncidentDetailPage from "./pages/IncidentDetailPage.jsx";
+import IncidentListPage from "./pages/IncidentListPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import SignupPage from "./pages/SignupPage.jsx";
-import IncidentListPage from "./pages/IncidentListPage.jsx";
-import CreateIncidentPage from "./pages/CreateIncidentPage.jsx";
-import IncidentDetailPage from "./pages/IncidentDetailPage.jsx";
-import DashboardPage from "./pages/DashboardPage.jsx";
 
-function GuestRoute({ children }) {
-  const { user, isLoading } = useAuth();
-  if (isLoading) {
-    return <p className="page-message">Restoring your session...</p>;
+function HealthRoute() {
+  const { isAuthenticated, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="fullscreen-loading" role="status" aria-live="polite">
+        <div className="loading-indicator" aria-hidden="true" />
+        <span>Loading workspace…</span>
+      </div>
+    );
   }
-  return user ? <Navigate to="/dashboard" replace /> : children;
+  if (isAuthenticated) {
+    return <Layout />;
+  }
+  return <HealthPage />;
 }
 
-function AppRoutes() {
+export default function App() {
   return (
-    <Routes>
-      <Route path="/" element={<Navigate to="/dashboard" replace />} />
-      <Route
-        path="/login"
-        element={
-          <GuestRoute>
-            <LoginPage />
-          </GuestRoute>
-        }
-      />
-      <Route
-        path="/signup"
-        element={
-          <GuestRoute>
-            <SignupPage />
-          </GuestRoute>
-        }
-      />
-      <Route
-        path="/dashboard"
-        element={
-          <ProtectedRoute>
-            <DashboardPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/incidents"
-        element={
-          <ProtectedRoute>
-            <IncidentListPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/incidents/new"
-        element={
-          <ProtectedRoute>
-            <CreateIncidentPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/incidents/:id"
-        element={
-          <ProtectedRoute>
-            <IncidentDetailPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
-    </Routes>
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/signup" element={<SignupPage />} />
+
+          <Route path="/health" element={<HealthRoute />}>
+            <Route index element={<HealthPage />} />
+          </Route>
+
+          <Route
+            element={
+              <ProtectedRoute>
+                <Layout />
+              </ProtectedRoute>
+            }
+          >
+            <Route path="/" element={<DashboardPage />} />
+            <Route path="/incidents" element={<IncidentListPage />} />
+            <Route path="/incidents/new" element={<CreateIncidentPage />} />
+            <Route path="/incidents/:id" element={<IncidentDetailPage />} />
+          </Route>
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   );
 }
-
-function App() {
-  return (
-    <BrowserRouter>
-      <AuthProvider>
-        <AppRoutes />
-      </AuthProvider>
-    </BrowserRouter>
-  );
-}
-
-export default App;

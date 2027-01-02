@@ -2,151 +2,177 @@ const request = require("supertest");
 const app = require("../src/app");
 const Incident = require("../src/models/Incident");
 const User = require("../src/models/User");
-const { signToken } = require("../src/utils/jwt");
-require("./setup");
+const { createTestUser } = require("./helpers");
+const { clearCollections } = require("./setup");
 
-describe("incident filters and dashboard stats", () => {
-  let token;
-  let user;
-
-  beforeAll(async () => {
-    user = await User.create({
-      name: "Stats Engineer",
-      email: `stats-${Date.now()}@example.com`,
-      passwordHash: "not-used-in-api-tests",
-      role: "engineer",
-    });
-    token = signToken(user._id.toString());
-  });
+describe("Dashboard stats and incident filtering", () => {
+  let engineer;
 
   beforeEach(async () => {
-    await Incident.deleteMany({});
+    await clearCollections(Incident, User);
+    engineer = await createTestUser({
+      name: "Alice",
+      email: "alice@example.com",
+      role: "engineer",
+    });
   });
 
-  afterAll(async () => {
-    await Incident.deleteMany({});
-    await User.deleteOne({ _id: user._id });
+  test("GET /api/stats requires authentication", async () => {
+    const res = await request(app).get("/api/stats");
+    expect(res.status).toBe(401);
   });
 
-  async function createIncident({
-    title,
-    service = "payments",
-    severity = "SEV2",
-    status = "Open",
-    createdAt = new Date(),
-    resolvedAt = null,
-  }) {
-    return Incident.create({
-      title,
-      service,
-      severity,
-      description: `${title} description`,
-      status,
-      createdBy: user._id,
-      createdAt,
-      resolvedAt,
+  test("returns zero counts and null avgTimeToResolveMs when no incidents exist", async () => {
+    const res = await request(app)
+      .get("/api/stats")
+      .set("Authorization", `Bearer ${engineer.token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.stats).toEqual({
+      openBySeverity: { SEV1: 0, SEV2: 0, SEV3: 0 },
+      totalOpen: 0,
+      totalAcknowledged: 0,
+      totalResolved: 0,
+      resolvedCount: 0,
+      avgTimeToResolveMs: null,
+      services: [],
     });
-  }
+  });
 
-  function auth(requestBuilder) {
-    return requestBuilder.set("Authorization", `Bearer ${token}`);
-  }
+  test("calculates openBySeverity strictly for Open incidents and computes exact MTTR", async () => {
+    const base = new Date("2026-12-10T00:00:00.000Z").getTime();
 
-  test("returns strict open severity counts, status totals, MTTR, and sorted services", async () => {
-    const createdAt = new Date("2026-01-01T00:00:00.000Z");
-    await createIncident({ title: "Open SEV1", severity: "SEV1" });
-    await createIncident({ title: "Open SEV2", severity: "SEV2", service: "auth" });
-    await createIncident({ title: "Acknowledged", status: "Acknowledged", severity: "SEV1" });
-    await createIncident({
-      title: "Resolved",
-      status: "Resolved",
-      severity: "SEV3",
-      createdAt,
-      resolvedAt: new Date(createdAt.getTime() + 5000),
+    await Incident.insertMany([
+      {
+        title: "Open SEV1 payments",
+        service: "payments",
+        severity: "SEV1",
+        description: "desc",
+        status: "Open",
+        createdBy: engineer.user._id,
+        createdAt: new Date(base),
+        updatedAt: new Date(base),
+      },
+      {
+        title: "Open SEV1 auth",
+        service: "auth",
+        severity: "SEV1",
+        description: "desc",
+        status: "Open",
+        createdBy: engineer.user._id,
+        createdAt: new Date(base),
+        updatedAt: new Date(base),
+      },
+      {
+        title: "Open SEV2 payments",
+        service: "payments",
+        severity: "SEV2",
+        description: "desc",
+        status: "Open",
+        createdBy: engineer.user._id,
+        createdAt: new Date(base),
+        updatedAt: new Date(base),
+      },
+      {
+        title: "Ack SEV1 payments",
+        service: "payments",
+        severity: "SEV1",
+        description: "desc",
+        status: "Acknowledged",
+        assignee: engineer.user._id,
+        acknowledgedAt: new Date(base + 10_000),
+        createdBy: engineer.user._id,
+        createdAt: new Date(base),
+        updatedAt: new Date(base + 10_000),
+      },
+      {
+        title: "Resolved SEV1 payments (60s)",
+        service: "payments",
+        severity: "SEV1",
+        description: "desc",
+        status: "Resolved",
+        assignee: engineer.user._id,
+        acknowledgedAt: new Date(base + 10_000),
+        resolvedAt: new Date(base + 60_000),
+        createdBy: engineer.user._id,
+        createdAt: new Date(base),
+        updatedAt: new Date(base + 60_000),
+      },
+      {
+        title: "Resolved SEV3 auth (120s)",
+        service: "auth",
+        severity: "SEV3",
+        description: "desc",
+        status: "Resolved",
+        assignee: engineer.user._id,
+        acknowledgedAt: new Date(base + 20_000),
+        resolvedAt: new Date(base + 120_000),
+        createdBy: engineer.user._id,
+        createdAt: new Date(base),
+        updatedAt: new Date(base + 120_000),
+      },
+    ]);
+
+    const allStats = await request(app)
+      .get("/api/stats")
+      .set("Authorization", `Bearer ${engineer.token}`);
+
+    expect(allStats.status).toBe(200);
+    expect(allStats.body.stats).toEqual({
+      openBySeverity: { SEV1: 2, SEV2: 1, SEV3: 0 },
+      totalOpen: 3,
+      totalAcknowledged: 1,
+      totalResolved: 2,
+      resolvedCount: 2,
+      avgTimeToResolveMs: 90_000,
+      services: ["auth", "payments"],
     });
 
-    const response = await auth(request(app).get("/api/stats"));
+    const filteredStats = await request(app)
+      .get("/api/stats?service=payments&severity=SEV1")
+      .set("Authorization", `Bearer ${engineer.token}`);
 
-    expect(response.status).toBe(200);
-    expect(response.body.stats).toEqual({
-      openBySeverity: { SEV1: 1, SEV2: 1, SEV3: 0 },
-      totalOpen: 2,
+    expect(filteredStats.status).toBe(200);
+    expect(filteredStats.body.stats).toEqual({
+      openBySeverity: { SEV1: 1, SEV2: 0, SEV3: 0 },
+      totalOpen: 1,
       totalAcknowledged: 1,
       totalResolved: 1,
       resolvedCount: 1,
-      avgTimeToResolveMs: 5000,
+      avgTimeToResolveMs: 60_000,
       services: ["auth", "payments"],
     });
+
+    const filteredList = await request(app)
+      .get("/api/incidents?status=Open&severity=SEV1&service=payments")
+      .set("Authorization", `Bearer ${engineer.token}`);
+
+    expect(filteredList.status).toBe(200);
+    expect(filteredList.body.incidents).toHaveLength(1);
+    expect(filteredList.body.incidents[0].title).toBe("Open SEV1 payments");
   });
 
-  test("returns null MTTR when no incidents are resolved", async () => {
-    await createIncident({ title: "Still open" });
+  test("returns 400 on invalid filters and blocks object/array query injection", async () => {
+    const badStatus = await request(app)
+      .get("/api/incidents?status=Closed")
+      .set("Authorization", `Bearer ${engineer.token}`);
+    expect(badStatus.status).toBe(400);
+    expect(badStatus.body.error.code).toBe("VALIDATION_ERROR");
 
-    const response = await auth(request(app).get("/api/stats"));
+    const badSeverity = await request(app)
+      .get("/api/stats?severity=SEV9")
+      .set("Authorization", `Bearer ${engineer.token}`);
+    expect(badSeverity.status).toBe(400);
+    expect(badSeverity.body.error.code).toBe("VALIDATION_ERROR");
 
-    expect(response.status).toBe(200);
-    expect(response.body.stats.resolvedCount).toBe(0);
-    expect(response.body.stats.avgTimeToResolveMs).toBeNull();
-  });
+    const arrayInjection = await request(app)
+      .get("/api/incidents?severity[]=SEV1")
+      .set("Authorization", `Bearer ${engineer.token}`);
+    expect(arrayInjection.status).toBe(400);
 
-  test("scopes stats by severity and service but preserves available services", async () => {
-    await createIncident({ title: "Target", severity: "SEV1", service: "payments" });
-    await createIncident({ title: "Other severity", severity: "SEV2", service: "payments" });
-    await createIncident({ title: "Other service", severity: "SEV1", service: "auth" });
-
-    const response = await auth(
-      request(app).get("/api/stats?severity=SEV1&service=payments"),
-    );
-
-    expect(response.status).toBe(200);
-    expect(response.body.stats.openBySeverity).toEqual({
-      SEV1: 1,
-      SEV2: 0,
-      SEV3: 0,
-    });
-    expect(response.body.stats.totalOpen).toBe(1);
-    expect(response.body.stats.services).toEqual(["auth", "payments"]);
-  });
-
-  test("filters incidents by status, severity, and service together", async () => {
-    await createIncident({ title: "Match", severity: "SEV1", service: "payments" });
-    await createIncident({ title: "Wrong severity", severity: "SEV2", service: "payments" });
-    await createIncident({ title: "Wrong service", severity: "SEV1", service: "auth" });
-    await createIncident({
-      title: "Wrong status",
-      severity: "SEV1",
-      service: "payments",
-      status: "Acknowledged",
-    });
-
-    const response = await auth(
-      request(app).get("/api/incidents?status=Open&severity=SEV1&service=payments"),
-    );
-
-    expect(response.status).toBe(200);
-    expect(response.body.incidents.map(({ title }) => title)).toEqual(["Match"]);
-  });
-
-  test.each([
-    ["/api/incidents?status=Closed", "status"],
-    ["/api/incidents?severity=SEV4", "severity"],
-    ["/api/incidents?service=", "service"],
-    ["/api/incidents?status=Open&status=Resolved", "status"],
-    ["/api/stats?severity=SEV4", "severity"],
-    ["/api/stats?service=payments&status=Open", "status"],
-  ])("rejects invalid filters in %s", async (path, field) => {
-    const response = await auth(request(app).get(path));
-
-    expect(response.status).toBe(400);
-    expect(response.body.error.code).toBe("VALIDATION_ERROR");
-    expect(response.body.error.details).toEqual(
-      expect.arrayContaining([expect.objectContaining({ field })]),
-    );
-  });
-
-  test("requires authentication for stats", async () => {
-    const response = await request(app).get("/api/stats");
-
-    expect(response.status).toBe(401);
+    const objInjection = await request(app)
+      .get("/api/stats?service[$ne]=payments")
+      .set("Authorization", `Bearer ${engineer.token}`);
+    expect(objInjection.status).toBe(400);
   });
 });

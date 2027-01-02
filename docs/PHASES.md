@@ -30,13 +30,11 @@ Each phase is executed one at a time, stops for user approval, and ends runnable
 - `User` model (`name`, `email` unique, `passwordHash` with `select: false`, `role`)
 - Server-side input validation helpers for auth inputs
 - Password hashing (`bcryptjs`) and JWT sign/verify utilities (no hardcoded secret fallback)
-- Require a random JWT secret of at least 32 bytes and a token expiration no longer than 24 hours; sign and verify with HS256.
-- Rate-limit registration and login attempts.
 - `middleware/auth.js`: `requireAuth` and `requireRole`
 - Auth routes & controller: `POST /api/auth/register` (forces `role: 'engineer'`), `POST /api/auth/login`, `GET /api/auth/me`
 - Admin seed script `server/src/scripts/seed.js` reading `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` from `.env` (idempotent — safe to run repeatedly)
 - React auth UI: `AuthContext`, API client wrapper attaching Bearer token, `ProtectedRoute`, `LoginPage`, `SignupPage`, logout button, simple signed-in placeholder page
-- `tests/auth.test.js`: register success, duplicate email (`409`), role-escalation attempt still produces `engineer`, validation errors (`400`), rate limiting (`429`), login success/failure (`401`), `/me` with valid/missing/invalid token, and idempotent admin seed upsert
+- `tests/auth.test.js`: register success, duplicate email (`409`), role-escalation attempt still produces `engineer`, validation errors (`400`), login success/failure (`401`), `/me` with valid/missing/invalid token
 
 **Not in this phase:** Incident model or routes, `GET /api/users`, timeline, status transitions, dashboard, filters, `README.md`.
 

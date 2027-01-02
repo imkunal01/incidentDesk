@@ -1,19 +1,13 @@
-const asyncHandler = require("../utils/asyncHandler");
 const User = require("../models/User");
+const asyncHandler = require("../utils/asyncHandler");
+const { serializeUserSummary } = require("../utils/serialize");
 
 const listUsers = asyncHandler(async (req, res) => {
-  const users = await User.find()
+  const users = await User.find({})
     .select("name email role")
-    .sort({ name: 1, _id: 1 });
+    .sort({ name: 1, email: 1 });
 
-  res.json({
-    users: users.map((user) => ({
-      id: user._id.toString(),
-      name: user.name,
-      email: user.email,
-      role: user.role,
-    })),
-  });
+  res.status(200).json({ users: users.map(serializeUserSummary) });
 });
 
 module.exports = { listUsers };

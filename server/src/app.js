@@ -18,8 +18,8 @@ app.use(express.json());
 app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/incidents", incidentRoutes);
-app.use("/api/stats", statsRoutes);
 app.use("/api/users", userRoutes);
+app.use("/api/stats", statsRoutes);
 app.use(notFoundHandler);
 app.use(errorHandler);
 

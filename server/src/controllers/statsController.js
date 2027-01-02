@@ -1,57 +1,72 @@
-const asyncHandler = require("../utils/asyncHandler");
 const Incident = require("../models/Incident");
+const asyncHandler = require("../utils/asyncHandler");
 const { validateIncidentFilters } = require("../utils/validate");
 
-const SEVERITIES = ["SEV1", "SEV2", "SEV3"];
-
 const getStats = asyncHandler(async (req, res) => {
-  const filters = validateIncidentFilters(req.query, ["severity", "service"]);
-  const [result] = await Incident.aggregate([
-    { $match: filters },
+  const match = validateIncidentFilters(req.query, { allowStatus: false });
+
+  const [aggregated] = await Incident.aggregate([
+    { $match: match },
     {
       $facet: {
         openBySeverity: [
           { $match: { status: "Open" } },
           { $group: { _id: "$severity", count: { $sum: 1 } } },
         ],
-        statusCounts: [
-          { $group: { _id: "$status", count: { $sum: 1 } } },
-        ],
-        resolved: [
-          { $match: { status: "Resolved" } },
+        statusCounts: [{ $group: { _id: "$status", count: { $sum: 1 } } }],
+        resolution: [
+          { $match: { status: "Resolved", resolvedAt: { $ne: null } } },
+          {
+            $project: {
+              durationMs: { $subtract: ["$resolvedAt", "$createdAt"] },
+            },
+          },
           {
             $group: {
               _id: null,
               resolvedCount: { $sum: 1 },
-              avgTimeToResolveMs: {
-                $avg: { $subtract: ["$resolvedAt", "$createdAt"] },
-              },
+              avgTimeToResolveMs: { $avg: "$durationMs" },
             },
           },
         ],
       },
     },
   ]);
-  const countsByStatus = Object.fromEntries(
-    result.statusCounts.map(({ _id, count }) => [_id, count]),
-  );
-  const resolved = result.resolved[0];
-  const openBySeverity = Object.fromEntries(SEVERITIES.map((severity) => [severity, 0]));
-  for (const { _id, count } of result.openBySeverity) {
-    openBySeverity[_id] = count;
+
+  const openBySeverity = { SEV1: 0, SEV2: 0, SEV3: 0 };
+  for (const row of aggregated.openBySeverity) {
+    if (Object.prototype.hasOwnProperty.call(openBySeverity, row._id)) {
+      openBySeverity[row._id] = row.count;
+    }
   }
 
-  const services = await Incident.distinct("service");
-  services.sort((a, b) => a.localeCompare(b));
+  let totalOpen = 0;
+  let totalAcknowledged = 0;
+  let totalResolved = 0;
+  for (const row of aggregated.statusCounts) {
+    if (row._id === "Open") totalOpen = row.count;
+    else if (row._id === "Acknowledged") totalAcknowledged = row.count;
+    else if (row._id === "Resolved") totalResolved = row.count;
+  }
 
-  res.json({
+  const resolutionRow = aggregated.resolution[0];
+  const resolvedCount = resolutionRow ? resolutionRow.resolvedCount : 0;
+  const avgTimeToResolveMs =
+    resolutionRow && resolutionRow.avgTimeToResolveMs !== null
+      ? Math.round(resolutionRow.avgTimeToResolveMs)
+      : null;
+
+  const distinctServices = await Incident.distinct("service");
+  const services = distinctServices.sort((a, b) => a.localeCompare(b));
+
+  res.status(200).json({
     stats: {
       openBySeverity,
-      totalOpen: countsByStatus.Open || 0,
-      totalAcknowledged: countsByStatus.Acknowledged || 0,
-      totalResolved: countsByStatus.Resolved || 0,
-      resolvedCount: resolved?.resolvedCount || 0,
-      avgTimeToResolveMs: resolved?.avgTimeToResolveMs ?? null,
+      totalOpen,
+      totalAcknowledged,
+      totalResolved,
+      resolvedCount,
+      avgTimeToResolveMs,
       services,
     },
   });

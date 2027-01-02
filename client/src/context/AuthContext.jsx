@@ -1,95 +1,111 @@
-import { createContext, useContext, useEffect, useState } from "react";
-import { apiRequest } from "../api/client.js";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import {
+  api,
+  getStoredToken,
+  setStoredToken,
+  setUnauthorizedHandler,
+} from "../api/client.js";
 
-const TOKEN_KEY = "incidentdesk_token";
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [token, setToken] = useState(() => window.localStorage.getItem(TOKEN_KEY));
+  const [token, setToken] = useState(() => getStoredToken());
   const [user, setUser] = useState(null);
-  const [isLoading, setIsLoading] = useState(Boolean(token));
-  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(() => Boolean(getStoredToken()));
+
+  const logout = useCallback(() => {
+    setStoredToken(null);
+    setToken(null);
+    setUser(null);
+  }, []);
+
+  useEffect(() => {
+    setUnauthorizedHandler(logout);
+    return () => setUnauthorizedHandler(null);
+  }, [logout]);
 
   useEffect(() => {
     if (!token) {
-      setIsLoading(false);
+      setUser(null);
+      setLoading(false);
       return undefined;
     }
 
-    let active = true;
-    setIsLoading(true);
-    apiRequest("/auth/me")
-      .then(({ user: currentUser }) => {
-        if (active) {
-          setUser(currentUser);
-          setError("");
-        }
+    const controller = new AbortController();
+    setLoading(true);
+
+    api
+      .get("/auth/me", { signal: controller.signal, skipAuthRedirect: true })
+      .then((data) => {
+        setUser(data.user);
       })
-      .catch((requestError) => {
-        if (!active) {
-          return;
-        }
-        if (requestError.status === 401) {
-          window.localStorage.removeItem(TOKEN_KEY);
+      .catch((error) => {
+        if (error.name !== "AbortError") {
+          setStoredToken(null);
           setToken(null);
           setUser(null);
-          setError("");
-        } else {
-          setError(requestError.message);
         }
       })
       .finally(() => {
-        if (active) {
-          setIsLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
         }
       });
 
-    return () => {
-      active = false;
-    };
+    return () => controller.abort();
   }, [token]);
 
-  async function authenticate(path, credentials) {
-    const result = await apiRequest(path, {
-      method: "POST",
-      body: credentials,
-      authenticated: false,
-    });
-    window.localStorage.setItem(TOKEN_KEY, result.token);
-    setToken(result.token);
-    setUser(result.user);
-    setError("");
-    return result.user;
-  }
+  const login = useCallback(async (email, password) => {
+    const data = await api.post(
+      "/auth/login",
+      { email, password },
+      { skipAuthRedirect: true },
+    );
+    setStoredToken(data.token);
+    setToken(data.token);
+    setUser(data.user);
+    return data.user;
+  }, []);
 
-  function login(credentials) {
-    return authenticate("/auth/login", credentials);
-  }
+  const register = useCallback(async (name, email, password) => {
+    const data = await api.post(
+      "/auth/register",
+      { name, email, password },
+      { skipAuthRedirect: true },
+    );
+    setStoredToken(data.token);
+    setToken(data.token);
+    setUser(data.user);
+    return data.user;
+  }, []);
 
-  function signup(details) {
-    return authenticate("/auth/register", details);
-  }
-
-  function logout() {
-    window.localStorage.removeItem(TOKEN_KEY);
-    setToken(null);
-    setUser(null);
-    setError("");
-  }
-
-  return (
-    <AuthContext.Provider
-      value={{ user, isLoading, error, login, signup, logout }}
-    >
-      {children}
-    </AuthContext.Provider>
+  const value = useMemo(
+    () => ({
+      user,
+      token,
+      loading,
+      isAuthenticated: Boolean(user && token),
+      login,
+      register,
+      logout,
+    }),
+    [user, token, loading, login, register, logout],
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error("useAuth must be used within AuthProvider.");
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
+    throw new Error("useAuth must be used inside AuthProvider.");
   }
-  return context;
+  return ctx;
 }
