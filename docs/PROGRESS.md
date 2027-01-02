@@ -4,6 +4,18 @@ Updated at the end of every phase.
 
 ---
 
+## Recruiter Demo Quick Login & Optional Engineer Seed (Complete)
+
+- **Status:** Complete (2027-01-02).
+- **What was done:**
+  - Extended `server/src/scripts/seed.js` with optional, idempotent demo engineer seeding (`ENGINEER_NAME`, `ENGINEER_EMAIL`, `ENGINEER_PASSWORD`) while refusing role changes if an email already exists under another role.
+  - Added optional `ENGINEER_*` template vars to `server/.env.example` and optional commented `VITE_DEMO_*` template vars to `client/.env.example`.
+  - Added an env-driven **Quick Demo Access** panel to `client/src/pages/LoginPage.jsx` with one-click Admin and Engineer login buttons (hidden automatically when env vars are unset; zero hardcoded credentials in source control) and matching styles in `client/src/index.css`.
+  - Documented setup and security caveat (`VITE_*` vars are embedded in client bundles) in `README.md`.
+- **Verification:** Re-ran `cd server && npm run seed` (idempotent skip for existing admin; engineer vars not set in local `.env` so engineer seeding stayed skipped) and `cd client && npm run build` (passed).
+
+---
+
 ## UI Refresh — Incident Command Workbench (Complete)
 
 - **Status:** Complete (2027-01-02).

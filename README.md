@@ -114,23 +114,38 @@ cp client/.env.example client/.env
 | `ADMIN_NAME` | Display name for the seeded admin account |
 | `ADMIN_EMAIL` | Email address for the seeded admin account |
 | `ADMIN_PASSWORD` | Password for the seeded admin account (minimum 8 characters) |
+| `ENGINEER_NAME` | Optional display name for a seeded demo engineer account |
+| `ENGINEER_EMAIL` | Optional email address for a seeded demo engineer account |
+| `ENGINEER_PASSWORD` | Optional password for a seeded demo engineer account (minimum 8 characters) |
 
 ### `client/.env`
 
 | Variable | Description |
 | --- | --- |
 | `VITE_API_URL` | Base URL of the API (e.g., `http://localhost:5000/api`) |
+| `VITE_DEMO_ADMIN_EMAIL` / `VITE_DEMO_ADMIN_PASSWORD` | Optional dedicated demo admin credentials to show a one-click **Admin** button on `/login` |
+| `VITE_DEMO_ENGINEER_EMAIL` / `VITE_DEMO_ENGINEER_PASSWORD` | Optional dedicated demo engineer credentials to show a one-click **Engineer** button on `/login` |
 
-## Seeding the Admin Account
+## Seeding Accounts
 
-Admin accounts cannot be created via public signup. Seed the admin user from `server/`:
+Admin accounts cannot be created via public signup. Seed the admin user (and an optional demo engineer account when `ENGINEER_*` variables are set) from `server/`:
 
 ```bash
 cd server
 npm run seed
 ```
 
-The script is idempotent: running it again when the admin email already exists logs a skip message and exits `0`. If a non-admin account already occupies `ADMIN_EMAIL`, it fails loudly instead of escalating privileges.
+The script is idempotent: running it again when an account already exists with the expected role logs a skip message and exits `0`. If an account with the same email already exists under a different role, it fails loudly instead of changing roles.
+
+### Recruiter / Demo Quick Login
+
+To give reviewers one-click **Admin** and **Engineer** sign-in buttons on `/login` without hardcoding credentials in Git:
+
+1. Set `ENGINEER_NAME`, `ENGINEER_EMAIL`, and `ENGINEER_PASSWORD` alongside `ADMIN_*` in `server/.env`, then run `cd server && npm run seed`.
+2. Set `VITE_DEMO_ADMIN_EMAIL`, `VITE_DEMO_ADMIN_PASSWORD`, `VITE_DEMO_ENGINEER_EMAIL`, and `VITE_DEMO_ENGINEER_PASSWORD` in `client/.env` (or your hosting provider's build env vars).
+3. Restart/rebuild the frontend — the **Quick Demo Access** panel automatically appears on `/login` (and stays hidden when unset).
+
+> **Security note:** Vite embeds `VITE_*` variables into the built client bundle. Only put dedicated, non-production demo/evaluation credentials in `VITE_DEMO_*`, and never commit `.env` files.
 
 ## Running Locally
 

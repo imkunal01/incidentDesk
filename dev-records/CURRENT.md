@@ -20,6 +20,7 @@ Updated: 2027-01-02
   - **Phase 4:** Validated `status`/`severity`/`service` query filters, MongoDB `$facet` aggregation on `GET /api/stats` (`openBySeverity`, status totals, `avgTimeToResolveMs`, sorted distinct `services`), `DashboardPage` with KPI cards, MTTR formatting, and live filter bar.
   - **Phase 5:** Full test suite (6 suites / 30 tests), seed idempotency, client production build, npm audits (`0 vulnerabilities`), git/secrets hygiene check, root `README.md`, and complete log updates.
   - **UI Refresh (Post-Phase 5):** Replaced the initial basic frontend with a ground-up Incident Command Workbench (`Icons.jsx`, `Avatar.jsx`, dark command sidebar `Layout.jsx` with `N` shortcut and live open-count sync, split-screen auth, Command Center KPI/chart dashboard, List/Kanban triage queue, guided report form with live preview, Incident Detail command room with 3-step lifecycle stepper, and Statuspage `HealthPage.jsx`) with zero new dependencies.
+  - **Demo Quick Login:** Added env-driven one-click Admin/Engineer **Quick Demo Access** buttons on `LoginPage.jsx` (`VITE_DEMO_*`), optional idempotent engineer seeding (`ENGINEER_*`) in `server/src/scripts/seed.js`, updated `.env.example` files, and documented usage/security notes in `README.md`.
 
 ## Verification
 

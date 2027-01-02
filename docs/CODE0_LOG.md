@@ -12,6 +12,18 @@ All roadmap phases (0–5) are implemented:
 
 ## Recorded work
 
+### 2027-01-02 — Optional Demo Access login panel and engineer seed (Antigravity)
+
+- **Tool:** Antigravity (not Code0).
+- **Task:** Add recruiter-friendly quick login for Admin and Engineer without hardcoding passwords in Git.
+- **What was done:**
+  - Updated `server/src/scripts/seed.js` to seed an optional demo engineer account when `ENGINEER_NAME`, `ENGINEER_EMAIL`, and `ENGINEER_PASSWORD` are set, with idempotent checks and refusal to alter existing roles.
+  - Updated `server/.env.example` and `client/.env.example` with optional `ENGINEER_*` and commented `VITE_DEMO_*` variables (noting `VITE_*` vars are bundled into client JS).
+  - Added an optional **Quick Demo Access** panel with one-click Admin and Engineer buttons to `client/src/pages/LoginPage.jsx` and styles in `client/src/index.css`; buttons render only when the corresponding env vars are set.
+  - Updated `README.md`, `docs/PROGRESS.md`, and `dev-records/CURRENT.md`.
+- **Outcome:** Client build and idempotent seed script checks completed without errors. Local `.env` files were not modified with credentials.
+- **What I verified:**
+
 ### 2027-01-02 — Ground-up UI redesign: Incident Command Workbench (Antigravity)
 
 - **Tool:** Antigravity (not Code0).

@@ -11,6 +11,7 @@ import {
   IconZap,
   LogoMark,
 } from "../components/Icons.jsx";
+import { RoleBadge } from "../components/StatusBadge.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 
 function AuthShowcase() {
@@ -99,6 +100,24 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  const [demoLoading, setDemoLoading] = useState("");
+
+  const demoAccounts = [
+    {
+      role: "admin",
+      label: "Admin",
+      description: "Reassign & resolve any",
+      email: (import.meta.env.VITE_DEMO_ADMIN_EMAIL || "").trim(),
+      password: import.meta.env.VITE_DEMO_ADMIN_PASSWORD || "",
+    },
+    {
+      role: "engineer",
+      label: "Engineer",
+      description: "Triage & resolve owned",
+      email: (import.meta.env.VITE_DEMO_ENGINEER_EMAIL || "").trim(),
+      password: import.meta.env.VITE_DEMO_ENGINEER_PASSWORD || "",
+    },
+  ].filter((account) => account.email && account.password);
 
   if (!loading && isAuthenticated) {
     return <Navigate to={from} replace />;
@@ -120,6 +139,25 @@ export default function LoginPage() {
       setSubmitting(false);
     }
   }
+
+  async function handleDemoLogin(account) {
+    setError("");
+    setFieldErrors({});
+    setEmail(account.email);
+    setPassword(account.password);
+    setDemoLoading(account.role);
+
+    try {
+      await login(account.email, account.password);
+      navigate(from, { replace: true });
+    } catch (err) {
+      setError(err.message || `Unable to sign in as demo ${account.label}.`);
+    } finally {
+      setDemoLoading("");
+    }
+  }
+
+  const busy = submitting || Boolean(demoLoading);
 
   return (
     <div className="auth-layout">
@@ -197,12 +235,46 @@ export default function LoginPage() {
             <button
               type="submit"
               className="btn btn-primary btn-block btn-lg"
-              disabled={submitting}
+              disabled={busy}
             >
               <span>{submitting ? "Signing in…" : "Sign in"}</span>
               {!submitting && <IconArrowRight size={16} />}
             </button>
           </form>
+
+          {demoAccounts.length > 0 && (
+            <>
+              <div className="demo-divider">
+                <span>Quick Demo Access</span>
+              </div>
+              <div className="demo-panel">
+                <div className="demo-buttons">
+                  {demoAccounts.map((account) => {
+                    const isLoading = demoLoading === account.role;
+                    return (
+                      <button
+                        key={account.role}
+                        type="button"
+                        className="demo-btn"
+                        disabled={busy}
+                        onClick={() => handleDemoLogin(account)}
+                      >
+                        <span className="demo-btn-top">
+                          <span>{isLoading ? "Signing in…" : account.label}</span>
+                          <RoleBadge role={account.role} />
+                        </span>
+                        <span className="demo-btn-desc">{account.description}</span>
+                        <span className="demo-btn-email mono">{account.email}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="demo-note">
+                  One-click sign-in using dedicated evaluation accounts.
+                </p>
+              </div>
+            </>
+          )}
 
           <p className="auth-switch">
             Don&apos;t have an account?{" "}
