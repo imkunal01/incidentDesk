@@ -4,6 +4,20 @@ Updated at the end of every phase.
 
 ---
 
+## Render + Vercel Deployment Configuration (Complete)
+
+- **Status:** Complete (2027-01-02).
+- **What was done:**
+  - Added root `render.yaml` Blueprint for `server/` (`runtime: node`, Node `22`, `buildCommand: npm ci`, `startCommand: npm start`, `healthCheckPath: /api/health`, auto-generated `JWT_SECRET`, `sync: false` for `MONGO_URI` and `CLIENT_ORIGIN`).
+  - Added `client/vercel.json` with SPA catch-all rewrite to `/index.html` for React Router deep links.
+  - Added `"engines": { "node": ">=20.19.0" }` to `server/package.json` for Mongoose 9 compatibility on Render.
+  - Hardened `server/src/app.js` with `app.set("trust proxy", 1)` and comma-separated, trailing-slash-normalized `CLIENT_ORIGIN` CORS matching (allowing requests without an `Origin` header for health checks).
+  - Updated `server/src/server.js` to bind `0.0.0.0`, log the connected database name, and handle `SIGTERM`/`SIGINT` graceful shutdown cleanly.
+  - Added Render + Vercel deployment instructions (including Atlas Network Access and free-tier cold-start note) to `README.md`.
+- **Verification:** `server` `npm ci --dry-run`, `client` `npm ci --dry-run`, `client/vercel.json` JSON parse, CORS check, `requestLogging.test.js`, and `client` `npm run build` executed cleanly. Actual cloud deploys to Render and Vercel were not performed from this environment.
+
+---
+
 ## Fresh Start — DB Reset, Seed & Test-DB Env Removal, Built-in Demo Accounts (Complete)
 
 - **Status:** Complete (2027-01-02).

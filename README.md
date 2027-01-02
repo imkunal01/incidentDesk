@@ -152,6 +152,39 @@ cd client
 npm run build
 ```
 
+## Deployment (Render Backend + Vercel Frontend)
+
+The repo includes [render.yaml](./render.yaml) (Node 22 web service Blueprint) and [client/vercel.json](./client/vercel.json) (SPA rewrite so deep routes like `/incidents/:id` and `/health` don't 404 on refresh).
+
+### 1. Deploy the API on Render
+1. Ensure **MongoDB Atlas → Network Access** allows Render's outbound connections (e.g., `0.0.0.0/0` for free/dynamic IPs).
+2. Create a new **Blueprint** (or **Web Service**) on Render pointing to this repository:
+   - **Root Directory:** `server`
+   - **Build Command:** `npm ci`
+   - **Start Command:** `npm start`
+   - **Health Check Path:** `/api/health`
+   - **Node Version:** `22` (`server/package.json` specifies `>=20.19.0` for Mongoose 9)
+3. Set Render environment variables:
+   - `NODE_ENV`: `production`
+   - `JWT_EXPIRES_IN`: `1d`
+   - `JWT_SECRET`: auto-generated strong secret (or your own random secret)
+   - `MONGO_URI`: your Atlas URI including `/incidentdesk`
+   - `CLIENT_ORIGIN`: set this after Step 2 (supports comma-separated origins; trailing slashes are ignored)
+4. Copy the live backend URL (e.g., `https://incidentdesk-api.onrender.com`).
+
+### 2. Deploy the Frontend on Vercel
+1. Import this repository in Vercel with:
+   - **Root Directory:** `client`
+   - **Framework Preset:** `Vite`
+   - **Build Command:** `npm run build`
+   - **Output Directory:** `dist`
+2. Add environment variable:
+   - `VITE_API_URL`: `https://<your-render-service>.onrender.com/api`
+3. Deploy and copy your Vercel URL (e.g., `https://incidentdesk.vercel.app`).
+4. Paste that Vercel URL (or `https://incidentdesk.vercel.app,http://localhost:5173`) into `CLIENT_ORIGIN` on Render and trigger a redeploy/save.
+
+> **Note:** On Render's free tier, the backend sleeps after inactivity; the first request after idle takes ~30–60s to wake up. Check `https://<your-render-service>.onrender.com/api/health` if the first login seems slow.
+
 Useful frontend routes:
 - `/` — Incident dashboard (metrics, MTTR, filters, incident feed)
 - `/incidents` — Incident directory with status/severity/service filters

@@ -12,6 +12,19 @@ All roadmap phases (0–5), the Incident Command Workbench UI refresh, and the f
 
 ## Recorded work
 
+### 2027-01-02 — Render + Vercel deployment configuration (Antigravity)
+
+- **Tool:** Antigravity (not Code0).
+- **Task:** Configure the repository for backend deployment on Render and frontend deployment on Vercel.
+- **What was done:**
+  - Created `render.yaml` (`rootDir: server`, Node `22`, `npm ci` / `npm start`, `healthCheckPath: /api/health`, auto-generated `JWT_SECRET`, `MONGO_URI` and `CLIENT_ORIGIN` unsynced) and `client/vercel.json` (SPA rewrite to `/index.html`).
+  - Added `"engines": { "node": ">=20.19.0" }` to `server/package.json` for Mongoose 9.
+  - Updated `server/src/app.js` with `trust proxy` and normalized comma-separated `CLIENT_ORIGIN` CORS handling (allowing no-`Origin` requests for health pings).
+  - Updated `server/src/server.js` to bind `0.0.0.0`, log the active DB name, and handle `SIGTERM`/`SIGINT` gracefully.
+  - Documented the deployment steps in `README.md` and updated `docs/PROGRESS.md` and `dev-records/CURRENT.md`.
+- **Outcome:** Local lockfile/config/build/CORS checks succeeded. No live Render or Vercel deployments were triggered from this environment.
+- **What I verified:**
+
 ### 2027-01-02 — Fresh DB reset, remove seed/test-DB env vars, add built-in demo accounts (Antigravity)
 
 - **Tool:** Antigravity (not Code0).
