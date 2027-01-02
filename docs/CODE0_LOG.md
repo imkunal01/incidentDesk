@@ -12,6 +12,19 @@ All roadmap phases (0–5) are implemented:
 
 ## Recorded work
 
+### 2027-01-02 — Fresh DB reset, remove seed/test-DB env vars, add built-in demo accounts (Antigravity)
+
+- **Tool:** Antigravity (not Code0).
+- **Task:** Reset all databases, remove the seed script and `MONGO_URI_TEST` / `ADMIN_*` / `ENGINEER_*` / `VITE_DEMO_*` env vars, create fresh demo Admin and Engineer accounts in `incidentdesk`, and surface their demo credentials directly on `/login`.
+- **What was done:**
+  - Dropped `incidentdesk`, `test`, and `incidentdesk_test`; inserted `Demo Admin` (`admin@incidentdesk.dev`) and `Demo Engineer` (`engineer@incidentdesk.dev`) directly into `incidentdesk.users` with a unique `email` index.
+  - Deleted `server/src/scripts/seed.js`, removed `"seed"` from `server/package.json`, removed `MONGO_URI_TEST` / `ADMIN_*` / `ENGINEER_*` from `server/.env` and `server/.env.example`, and removed `VITE_DEMO_*` from `client/.env` and `client/.env.example`.
+  - Updated `client/src/pages/LoginPage.jsx` **Quick Demo Access** cards to show the two demo credentials and provide one-click sign-in without `VITE_DEMO_*` env vars.
+  - Updated `server/tests/setup.js` with an explicit message disabling DB-backed suites until `MONGO_URI_TEST` is re-configured.
+  - Updated `README.md`, `docs/PROGRESS.md`, and `dev-records/CURRENT.md`.
+- **Outcome:** Fresh `incidentdesk` DB holds only the 2 demo users; client build and standalone request-logging tests passed; DB-backed suites are disabled until `MONGO_URI_TEST` is set again.
+- **What I verified:**
+
 ### 2027-01-02 — Optional Demo Access login panel and engineer seed (Antigravity)
 
 - **Tool:** Antigravity (not Code0).

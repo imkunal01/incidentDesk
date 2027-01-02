@@ -88,6 +88,23 @@ function AuthShowcase() {
   );
 }
 
+const DEMO_ACCOUNTS = [
+  {
+    role: "admin",
+    label: "Admin",
+    description: "Reassign & resolve any",
+    email: "admin@incidentdesk.dev",
+    password: "Admin@1234",
+  },
+  {
+    role: "engineer",
+    label: "Engineer",
+    description: "Triage & resolve owned",
+    email: "engineer@incidentdesk.dev",
+    password: "Engineer@1234",
+  },
+];
+
 export default function LoginPage() {
   const { login, isAuthenticated, loading } = useAuth();
   const navigate = useNavigate();
@@ -101,23 +118,6 @@ export default function LoginPage() {
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [demoLoading, setDemoLoading] = useState("");
-
-  const demoAccounts = [
-    {
-      role: "admin",
-      label: "Admin",
-      description: "Reassign & resolve any",
-      email: (import.meta.env.VITE_DEMO_ADMIN_EMAIL || "").trim(),
-      password: import.meta.env.VITE_DEMO_ADMIN_PASSWORD || "",
-    },
-    {
-      role: "engineer",
-      label: "Engineer",
-      description: "Triage & resolve owned",
-      email: (import.meta.env.VITE_DEMO_ENGINEER_EMAIL || "").trim(),
-      password: import.meta.env.VITE_DEMO_ENGINEER_PASSWORD || "",
-    },
-  ].filter((account) => account.email && account.password);
 
   if (!loading && isAuthenticated) {
     return <Navigate to={from} replace />;
@@ -242,39 +242,36 @@ export default function LoginPage() {
             </button>
           </form>
 
-          {demoAccounts.length > 0 && (
-            <>
-              <div className="demo-divider">
-                <span>Quick Demo Access</span>
-              </div>
-              <div className="demo-panel">
-                <div className="demo-buttons">
-                  {demoAccounts.map((account) => {
-                    const isLoading = demoLoading === account.role;
-                    return (
-                      <button
-                        key={account.role}
-                        type="button"
-                        className="demo-btn"
-                        disabled={busy}
-                        onClick={() => handleDemoLogin(account)}
-                      >
-                        <span className="demo-btn-top">
-                          <span>{isLoading ? "Signing in…" : account.label}</span>
-                          <RoleBadge role={account.role} />
-                        </span>
-                        <span className="demo-btn-desc">{account.description}</span>
-                        <span className="demo-btn-email mono">{account.email}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <p className="demo-note">
-                  One-click sign-in using dedicated evaluation accounts.
-                </p>
-              </div>
-            </>
-          )}
+          <div className="demo-divider">
+            <span>Quick Demo Access</span>
+          </div>
+          <div className="demo-panel">
+            <div className="demo-buttons">
+              {DEMO_ACCOUNTS.map((account) => {
+                const isLoading = demoLoading === account.role;
+                return (
+                  <button
+                    key={account.role}
+                    type="button"
+                    className="demo-btn"
+                    disabled={busy}
+                    onClick={() => handleDemoLogin(account)}
+                  >
+                    <span className="demo-btn-top">
+                      <span>{isLoading ? "Signing in…" : account.label}</span>
+                      <RoleBadge role={account.role} />
+                    </span>
+                    <span className="demo-btn-desc">{account.description}</span>
+                    <span className="demo-btn-email mono">{account.email}</span>
+                    <span className="demo-btn-email mono">{account.password}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="demo-note">
+              Click a card to sign in immediately with demo credentials.
+            </p>
+          </div>
 
           <p className="auth-switch">
             Don&apos;t have an account?{" "}

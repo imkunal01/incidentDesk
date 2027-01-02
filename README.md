@@ -60,7 +60,6 @@ Frigga Clouds/
 │   │   │   ├── incidentRoutes.js
 │   │   │   ├── statsRoutes.js
 │   │   │   └── userRoutes.js
-│   │   ├── scripts/seed.js
 │   │   ├── utils/
 │   │   │   ├── AppError.js
 │   │   │   ├── asyncHandler.js
@@ -106,46 +105,29 @@ cp client/.env.example client/.env
 | Variable | Description |
 | --- | --- |
 | `PORT` | HTTP server port (default `5000`) |
-| `MONGO_URI` | MongoDB connection string for the app and seed script (include an explicit database name such as `/incidentdesk`) |
-| `MONGO_URI_TEST` | Isolated MongoDB connection string used exclusively by Jest tests (must point to a separate database from `MONGO_URI`) |
+| `MONGO_URI` | MongoDB connection string for the app (include an explicit database name such as `/incidentdesk`) |
 | `JWT_SECRET` | Strong secret for signing and verifying JWTs (required; the server refuses to start without it) |
 | `JWT_EXPIRES_IN` | Token lifetime (e.g., `1d`) |
 | `CLIENT_ORIGIN` | Allowed CORS origin (e.g., `http://localhost:5173`) |
-| `ADMIN_NAME` | Display name for the seeded admin account |
-| `ADMIN_EMAIL` | Email address for the seeded admin account |
-| `ADMIN_PASSWORD` | Password for the seeded admin account (minimum 8 characters) |
-| `ENGINEER_NAME` | Optional display name for a seeded demo engineer account |
-| `ENGINEER_EMAIL` | Optional email address for a seeded demo engineer account |
-| `ENGINEER_PASSWORD` | Optional password for a seeded demo engineer account (minimum 8 characters) |
 
 ### `client/.env`
 
 | Variable | Description |
 | --- | --- |
 | `VITE_API_URL` | Base URL of the API (e.g., `http://localhost:5000/api`) |
-| `VITE_DEMO_ADMIN_EMAIL` / `VITE_DEMO_ADMIN_PASSWORD` | Optional dedicated demo admin credentials to show a one-click **Admin** button on `/login` |
-| `VITE_DEMO_ENGINEER_EMAIL` / `VITE_DEMO_ENGINEER_PASSWORD` | Optional dedicated demo engineer credentials to show a one-click **Engineer** button on `/login` |
 
-## Seeding Accounts
+## Demo Accounts (Recruiter Quick Access)
 
-Admin accounts cannot be created via public signup. Seed the admin user (and an optional demo engineer account when `ENGINEER_*` variables are set) from `server/`:
+The `incidentdesk` database starts clean with two dedicated demo accounts, also shown as one-click cards on `/login`:
 
-```bash
-cd server
-npm run seed
-```
+| Role | Email | Password |
+| --- | --- | --- |
+| `admin` | `admin@incidentdesk.dev` | `Admin@1234` |
+| `engineer` | `engineer@incidentdesk.dev` | `Engineer@1234` |
 
-The script is idempotent: running it again when an account already exists with the expected role logs a skip message and exits `0`. If an account with the same email already exists under a different role, it fails loudly instead of changing roles.
+Public signup (`/signup`) still always creates accounts with `role: "engineer"` and ignores any client-supplied `role` field.
 
-### Recruiter / Demo Quick Login
-
-To give reviewers one-click **Admin** and **Engineer** sign-in buttons on `/login` without hardcoding credentials in Git:
-
-1. Set `ENGINEER_NAME`, `ENGINEER_EMAIL`, and `ENGINEER_PASSWORD` alongside `ADMIN_*` in `server/.env`, then run `cd server && npm run seed`.
-2. Set `VITE_DEMO_ADMIN_EMAIL`, `VITE_DEMO_ADMIN_PASSWORD`, `VITE_DEMO_ENGINEER_EMAIL`, and `VITE_DEMO_ENGINEER_PASSWORD` in `client/.env` (or your hosting provider's build env vars).
-3. Restart/rebuild the frontend — the **Quick Demo Access** panel automatically appears on `/login` (and stays hidden when unset).
-
-> **Security note:** Vite embeds `VITE_*` variables into the built client bundle. Only put dedicated, non-production demo/evaluation credentials in `VITE_DEMO_*`, and never commit `.env` files.
+> **Security note:** These credentials are strictly for local/demo evaluation. Never reuse them in production.
 
 ## Running Locally
 
@@ -180,9 +162,17 @@ Useful frontend routes:
 
 ## Running Tests
 
-Ensure `MONGO_URI_TEST` points to an isolated test database, then run:
+`requestLogging.test.js` runs standalone with no database:
 
 ```bash
+cd server
+npx jest tests/requestLogging.test.js
+```
+
+The other 5 database-backed API suites (`health`, `auth`, `incidents`, `transitions`, `stats`) are intentionally disabled until `MONGO_URI_TEST` is configured to point at a separate isolated test database:
+
+```bash
+# Add MONGO_URI_TEST=<isolated-test-db-uri> in server/.env, then run:
 cd server
 npm test -- --runInBand
 ```
