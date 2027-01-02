@@ -4,6 +4,7 @@ const cors = require("cors");
 const express = require("express");
 const { errorHandler, notFoundHandler } = require("./middleware/errorHandler");
 const requestLogger = require("./middleware/requestLogger");
+const logger = require("./utils/logger");
 const authRoutes = require("./routes/authRoutes");
 const healthRoutes = require("./routes/healthRoutes");
 const incidentRoutes = require("./routes/incidentRoutes");
@@ -14,10 +15,25 @@ const app = express();
 
 app.set("trust proxy", 1);
 
+function normalizeOrigin(value) {
+  return value
+    .trim()
+    .replace(/^['"]+|['"]+$/g, "")
+    .replace(/\/+$/, "");
+}
+
 const allowedOrigins = (process.env.CLIENT_ORIGIN || "")
   .split(",")
-  .map((origin) => origin.trim().replace(/\/$/, ""))
+  .map(normalizeOrigin)
   .filter(Boolean);
+
+const allowAnyOrigin = allowedOrigins.includes("*");
+
+if (allowedOrigins.length === 0) {
+  logger.warn(
+    "[cors] CLIENT_ORIGIN is not set; browser requests with an Origin header will be blocked.",
+  );
+}
 
 const corsOptions = {
   origin(origin, callback) {
@@ -25,16 +41,24 @@ const corsOptions = {
     if (!origin) {
       return callback(null, true);
     }
-    const normalized = origin.replace(/\/$/, "");
+    if (allowAnyOrigin) {
+      return callback(null, true);
+    }
+    const normalized = normalizeOrigin(origin);
     if (allowedOrigins.includes(normalized)) {
       return callback(null, true);
     }
+    logger.warn(`[cors] Blocked origin: ${normalized}`);
     return callback(null, false);
   },
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+  optionsSuccessStatus: 204,
 };
 
 app.use(requestLogger);
 app.use(cors(corsOptions));
+app.options("*", cors(corsOptions));
 app.use(express.json());
 app.use("/", healthRoutes);
 app.use("/api/health", healthRoutes);
