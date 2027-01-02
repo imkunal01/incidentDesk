@@ -4,6 +4,22 @@ Updated at the end of every phase.
 
 ---
 
+## UI Refresh — Incident Command Workbench (Complete)
+
+- **Status:** Complete (2027-01-02).
+- **What was done:**
+  - Replaced the initial basic layout with a ground-up Incident Command Workbench UI using zero new npm dependencies (custom inline SVG icons in `client/src/components/Icons.jsx`, deterministic initials avatars in `Avatar.jsx`, Inter + JetBrains Mono typography with tabular numerals).
+  - Rebuilt `Layout.jsx` with a dark obsidian command sidebar, mobile drawer, live open-incident counter badge synced via `incidentdesk:updated` events, live health status dot/pill, breadcrumb bar, and `N` keyboard shortcut to report an incident.
+  - Rebuilt `LoginPage.jsx` and `SignupPage.jsx` as split-screen editorial pages with a dark incident showcase panel and password visibility toggles.
+  - Rebuilt `DashboardPage.jsx` with a critical SEV1 alert banner, KPI bento cards with share bars, pure-CSS lifecycle distribution and open-load-by-service interactive charts, segmented status tabs, client-side search, and inline quick `Acknowledge`.
+  - Rebuilt `IncidentListPage.jsx` with List/Kanban Board view toggle, search, filters, and quick `Acknowledge`.
+  - Rebuilt `CreateIncidentPage.jsx` with existing-service quick-pick chips, visual severity tiles, character meter, and live queue card preview.
+  - Rebuilt `IncidentDetailPage.jsx` with copyable `INC-XXXXX` short ID, 3-step visual lifecycle stepper, command action bar, properties inspector, and iconized audit timeline.
+  - Rebuilt `HealthPage.jsx` as a Statuspage view with client-side round-trip latency readout, last-checked timestamp, and manual re-check button.
+- **Verification:** `cd client && npm run build` succeeded (`54` modules transformed). Backend API server started cleanly and logged API + MongoDB healthy. Interactive Chrome inspection could not run because Chrome remote debugging (`DevToolsActivePort`) was unavailable on this machine.
+
+---
+
 ## Phase 5 — Testing Verification & README (Complete)
 
 - **Status:** Complete (2027-01-02).

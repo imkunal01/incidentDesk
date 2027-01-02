@@ -41,6 +41,22 @@ export function formatDateTime(iso) {
   });
 }
 
+export function formatShortTime(iso) {
+  if (!iso) {
+    return "—";
+  }
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return "—";
+  }
+  return date.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 export function formatRelativeTime(iso) {
   if (!iso) {
     return "—";
@@ -50,7 +66,7 @@ export function formatRelativeTime(iso) {
   if (Number.isNaN(diffMs)) {
     return "—";
   }
-  const diffSec = Math.floor(diffMs / 1000);
+  const diffSec = Math.max(0, Math.floor(diffMs / 1000));
   if (diffSec < 60) {
     return "just now";
   }
@@ -66,13 +82,27 @@ export function formatRelativeTime(iso) {
   if (diffDays < 30) {
     return `${diffDays}d ago`;
   }
-  return formatDateTime(iso);
+  return formatShortTime(iso);
+}
+
+export function shortId(id) {
+  if (!id) return "—";
+  return `INC-${String(id).slice(-5).toUpperCase()}`;
+}
+
+export function initials(name) {
+  if (!name) return "?";
+  const parts = String(name).trim().split(/\s+/);
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 const ACTION_LABELS = {
   created: "Incident reported",
   acknowledged: "Incident acknowledged",
-  reassigned: "Incident reassigned",
+  reassigned: "Owner reassigned",
   resolved: "Incident resolved",
 };
 

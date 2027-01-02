@@ -12,6 +12,17 @@ All roadmap phases (0–5) are implemented:
 
 ## Recorded work
 
+### 2027-01-02 — Ground-up UI redesign: Incident Command Workbench (Antigravity)
+
+- **Tool:** Antigravity (not Code0).
+- **Task:** Redesign the entire frontend UI from scratch so it feels like a modern SaaS incident command workbench rather than a basic scaffold, without adding dependencies or changing the backend API contract.
+- **What was done:**
+  - Added zero-dependency inline SVG icon library (`client/src/components/Icons.jsx`), deterministic color-hashed initials avatars (`client/src/components/Avatar.jsx`), and `shortId` / `initials` / `formatShortTime` helpers in `client/src/utils/format.js`.
+  - Replaced `client/src/index.css` and updated `client/index.html` with a complete light-canvas + dark obsidian command sidebar design system (`Inter` + `JetBrains Mono`, tabular numerals, severity left rails, responsive breakpoints).
+  - Rebuilt `Layout.jsx` (collapsible sidebar, live open-count badge with `incidentdesk:updated` event sync, live health dot, breadcrumb bar, `N` shortcut), `StatusBadge.jsx`, `LoginPage.jsx`, `SignupPage.jsx` (split-screen showcase + password toggle), `DashboardPage.jsx` (SEV1 alert banner, KPI bento cards, lifecycle & service charts, status tabs, search, inline `Acknowledge`), `IncidentListPage.jsx` (List + Kanban Board toggle), `CreateIncidentPage.jsx` (service chips, severity cards, live card preview), `IncidentDetailPage.jsx` (copyable ID, 3-step lifecycle stepper, command action bar, inspector, iconized audit timeline), and `HealthPage.jsx` (round-trip latency & manual re-check).
+- **Outcome:** Client production build succeeded cleanly, and the backend API server booted and logged healthy API + MongoDB status. Automated Chrome inspection was blocked because Chrome remote debugging (`DevToolsActivePort`) is not enabled on this machine.
+- **What I verified:**
+
 ### 2027-01-02 — Complete Phases 0–5, tests, README, and logs (Antigravity)
 
 - **Tool:** Antigravity (not Code0 — recorded distinctly so Code0 history remains accurate).

@@ -1,8 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client.js";
+import Avatar from "../components/Avatar.jsx";
+import {
+  IconBoard,
+  IconList,
+  IconPlus,
+  IconSearch,
+  IconZap,
+} from "../components/Icons.jsx";
 import { SeverityBadge, StatusBadge } from "../components/StatusBadge.jsx";
-import { formatDateTime } from "../utils/format.js";
+import {
+  formatDateTime,
+  formatRelativeTime,
+  shortId,
+} from "../utils/format.js";
 
 function buildQuery(params) {
   const sp = new URLSearchParams();
@@ -13,24 +25,41 @@ function buildQuery(params) {
   return str ? `?${str}` : "";
 }
 
+const BOARD_COLUMNS = [
+  { status: "Open", label: "Open", cls: "col-open" },
+  { status: "Acknowledged", label: "Acknowledged", cls: "col-ack" },
+  { status: "Resolved", label: "Resolved", cls: "col-res" },
+];
+
 export default function IncidentListPage() {
+  const [viewMode, setViewMode] = useState("list");
   const [statusFilter, setStatusFilter] = useState("");
   const [severityFilter, setSeverityFilter] = useState("");
   const [serviceFilter, setServiceFilter] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+
   const [services, setServices] = useState([]);
   const [incidents, setIncidents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [ackingId, setAckingId] = useState("");
+  const [reloadTick, setReloadTick] = useState(0);
 
-  const hasFilters = Boolean(statusFilter || severityFilter || serviceFilter);
+  const hasFilters = Boolean(
+    statusFilter || severityFilter || serviceFilter || searchQuery.trim(),
+  );
+
+  // In board view we always load all statuses so all three columns are populated.
+  const effectiveStatus = viewMode === "board" ? "" : statusFilter;
+
   const query = useMemo(
     () =>
       buildQuery({
-        status: statusFilter,
+        status: effectiveStatus,
         severity: severityFilter,
         service: serviceFilter,
       }),
-    [statusFilter, severityFilter, serviceFilter],
+    [effectiveStatus, severityFilter, serviceFilter],
   );
 
   useEffect(() => {
@@ -38,11 +67,9 @@ export default function IncidentListPage() {
     api
       .get("/stats", { signal: controller.signal })
       .then((data) => setServices(data.stats.services || []))
-      .catch(() => {
-        // Service dropdown falls back to services present in list response.
-      });
+      .catch(() => {});
     return () => controller.abort();
-  }, []);
+  }, [reloadTick]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -51,9 +78,7 @@ export default function IncidentListPage() {
 
     api
       .get(`/incidents${query}`, { signal: controller.signal })
-      .then((data) => {
-        setIncidents(data.incidents);
-      })
+      .then((data) => setIncidents(data.incidents))
       .catch((err) => {
         if (err.name !== "AbortError") {
           setError(err.message || "Unable to load incidents.");
@@ -66,27 +91,80 @@ export default function IncidentListPage() {
       });
 
     return () => controller.abort();
-  }, [query]);
+  }, [query, reloadTick]);
+
+  const handleQuickAck = useCallback(async (incidentId) => {
+    setAckingId(incidentId);
+    setError("");
+    try {
+      await api.patch(`/incidents/${incidentId}/acknowledge`);
+      setReloadTick((n) => n + 1);
+      window.dispatchEvent(new Event("incidentdesk:updated"));
+    } catch (err) {
+      setError(err.message || "Unable to acknowledge incident.");
+    } finally {
+      setAckingId("");
+    }
+  }, []);
+
+  const visibleIncidents = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return incidents;
+    return incidents.filter((inc) => {
+      return (
+        shortId(inc.id).toLowerCase().includes(q) ||
+        inc.title.toLowerCase().includes(q) ||
+        inc.service.toLowerCase().includes(q) ||
+        (inc.createdBy?.name || "").toLowerCase().includes(q) ||
+        (inc.assignee?.name || "").toLowerCase().includes(q)
+      );
+    });
+  }, [incidents, searchQuery]);
 
   function clearFilters() {
     setStatusFilter("");
     setSeverityFilter("");
     setServiceFilter("");
+    setSearchQuery("");
   }
 
   return (
-    <div>
-      <div className="page-heading">
+    <div className="page-stack">
+      <div className="page-head">
         <div>
-          <p className="eyebrow">INCIDENTS</p>
+          <p className="eyebrow">INCIDENT QUEUE</p>
           <h1>All incidents</h1>
-          <p className="page-intro">
-            Browse, filter, and open any incident to inspect its audit timeline and actions.
+          <p className="page-subtitle">
+            Triage production issues in list or Kanban board view.
           </p>
         </div>
-        <Link className="btn btn-primary" to="/incidents/new">
-          + Report incident
-        </Link>
+
+        <div className="head-actions">
+          <div className="view-toggle" role="group" aria-label="View mode">
+            <button
+              type="button"
+              className={`toggle-btn${viewMode === "list" ? " is-active" : ""}`}
+              onClick={() => setViewMode("list")}
+              aria-pressed={viewMode === "list"}
+            >
+              <IconList size={14} />
+              <span>List</span>
+            </button>
+            <button
+              type="button"
+              className={`toggle-btn${viewMode === "board" ? " is-active" : ""}`}
+              onClick={() => setViewMode("board")}
+              aria-pressed={viewMode === "board"}
+            >
+              <IconBoard size={14} />
+              <span>Board</span>
+            </button>
+          </div>
+          <Link className="btn btn-primary" to="/incidents/new">
+            <IconPlus size={15} />
+            <span>Report incident</span>
+          </Link>
+        </div>
       </div>
 
       {error && (
@@ -95,146 +173,233 @@ export default function IncidentListPage() {
         </div>
       )}
 
-      <section className="panel">
-        <div className="panel-header">
-          <div>
-            <h2>Incident directory</h2>
-            <p>
-              {loading
-                ? "Loading…"
-                : `${incidents.length} record${incidents.length === 1 ? "" : "s"}`}
-            </p>
-          </div>
-
-          <div className="filter-bar">
-            <label className="sr-only" htmlFor="list-status">
-              Filter by status
-            </label>
-            <select
-              id="list-status"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="">All statuses</option>
-              <option value="Open">Open</option>
-              <option value="Acknowledged">Acknowledged</option>
-              <option value="Resolved">Resolved</option>
-            </select>
-
-            <label className="sr-only" htmlFor="list-severity">
-              Filter by severity
-            </label>
-            <select
-              id="list-severity"
-              value={severityFilter}
-              onChange={(e) => setSeverityFilter(e.target.value)}
-            >
-              <option value="">All severities</option>
-              <option value="SEV1">SEV1</option>
-              <option value="SEV2">SEV2</option>
-              <option value="SEV3">SEV3</option>
-            </select>
-
-            <label className="sr-only" htmlFor="list-service">
-              Filter by service
-            </label>
-            <select
-              id="list-service"
-              value={serviceFilter}
-              onChange={(e) => setServiceFilter(e.target.value)}
-            >
-              <option value="">All services</option>
-              {services.map((svc) => (
-                <option key={svc} value={svc}>
-                  {svc}
-                </option>
-              ))}
-            </select>
-
-            {hasFilters && (
+      <section className="card toolbar-card">
+        {viewMode === "list" ? (
+          <div className="segmented" role="tablist" aria-label="Filter by status">
+            {["", "Open", "Acknowledged", "Resolved"].map((value) => (
               <button
+                key={value || "all"}
                 type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={clearFilters}
+                role="tab"
+                aria-selected={statusFilter === value}
+                className={`seg-tab${statusFilter === value ? " is-active" : ""}`}
+                onClick={() => setStatusFilter(value)}
               >
-                Clear
+                {value || "All"}
               </button>
-            )}
-          </div>
-        </div>
-
-        {loading && !incidents.length ? (
-          <div className="panel-empty">
-            <div className="loading-indicator" aria-hidden="true" />
-            <p>Loading incidents…</p>
-          </div>
-        ) : incidents.length === 0 ? (
-          <div className="panel-empty">
-            <h3>{hasFilters ? "No incidents match your filters" : "No incidents yet"}</h3>
-            <p>
-              {hasFilters
-                ? "Clear filters to view all incidents."
-                : "Create an incident to get started."}
-            </p>
-            {hasFilters ? (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={clearFilters}
-              >
-                Clear filters
-              </button>
-            ) : (
-              <Link className="btn btn-primary btn-sm" to="/incidents/new">
-                Report incident
-              </Link>
-            )}
+            ))}
           </div>
         ) : (
-          <div className="table-wrap">
-            <table className="incident-table">
-              <thead>
-                <tr>
-                  <th>Severity</th>
-                  <th>Title</th>
-                  <th>Service</th>
-                  <th>Status</th>
-                  <th>Reporter</th>
-                  <th>Assignee</th>
-                  <th>Created</th>
-                </tr>
-              </thead>
-              <tbody>
-                {incidents.map((inc) => (
-                  <tr key={inc.id}>
-                    <td>
-                      <SeverityBadge severity={inc.severity} />
-                    </td>
-                    <td className="cell-title">
-                      <Link to={`/incidents/${inc.id}`}>{inc.title}</Link>
-                    </td>
-                    <td>
-                      <span className="service-tag">{inc.service}</span>
-                    </td>
-                    <td>
-                      <StatusBadge status={inc.status} />
-                    </td>
-                    <td className="cell-muted">
-                      {inc.createdBy ? inc.createdBy.name : "—"}
-                    </td>
-                    <td className="cell-muted">
-                      {inc.assignee ? inc.assignee.name : "Unassigned"}
-                    </td>
-                    <td className="cell-muted">
-                      {formatDateTime(inc.createdAt)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <span className="board-hint">
+            Grouped by lifecycle stage · <strong className="tabular">{visibleIncidents.length}</strong> shown
+          </span>
         )}
+
+        <div className="queue-filters">
+          <div className="search-box">
+            <IconSearch size={14} />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search title, ID, owner…"
+              aria-label="Search incidents"
+            />
+          </div>
+
+          <select
+            value={severityFilter}
+            onChange={(e) => setSeverityFilter(e.target.value)}
+            aria-label="Filter by severity"
+          >
+            <option value="">All severities</option>
+            <option value="SEV1">SEV1</option>
+            <option value="SEV2">SEV2</option>
+            <option value="SEV3">SEV3</option>
+          </select>
+
+          <select
+            value={serviceFilter}
+            onChange={(e) => setServiceFilter(e.target.value)}
+            aria-label="Filter by service"
+          >
+            <option value="">All services</option>
+            {services.map((svc) => (
+              <option key={svc} value={svc}>
+                {svc}
+              </option>
+            ))}
+          </select>
+
+          {hasFilters && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={clearFilters}
+            >
+              Reset
+            </button>
+          )}
+        </div>
       </section>
+
+      {loading && visibleIncidents.length === 0 ? (
+        <section className="card empty-state">
+          <div className="spinner" aria-hidden="true" />
+          <p>Loading incident queue…</p>
+        </section>
+      ) : viewMode === "list" ? (
+        <section className="card queue-card">
+          {visibleIncidents.length === 0 ? (
+            <div className="empty-state">
+              <span className="empty-icon">
+                <IconZap size={20} />
+              </span>
+              <h3>{hasFilters ? "No incidents match your filters" : "No incidents yet"}</h3>
+              <p>
+                {hasFilters
+                  ? "Adjust or clear filters to view the full queue."
+                  : "Create an incident to get started."}
+              </p>
+              {hasFilters ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={clearFilters}
+                >
+                  Reset filters
+                </button>
+              ) : (
+                <Link className="btn btn-primary btn-sm" to="/incidents/new">
+                  <IconPlus size={14} />
+                  <span>Report incident</span>
+                </Link>
+              )}
+            </div>
+          ) : (
+            <ul className="incident-list">
+              {visibleIncidents.map((inc) => (
+                <li
+                  key={inc.id}
+                  className={`incident-row row-sev-${inc.severity.toLowerCase()}`}
+                >
+                  <div className="row-main">
+                    <div className="row-meta-top">
+                      <span className="row-id mono">{shortId(inc.id)}</span>
+                      <SeverityBadge severity={inc.severity} />
+                      <span className="service-chip mono">{inc.service}</span>
+                    </div>
+                    <Link className="row-title" to={`/incidents/${inc.id}`}>
+                      {inc.title}
+                    </Link>
+                    <span className="row-sub">
+                      Reported by {inc.createdBy?.name || "Unknown"} ·{" "}
+                      {formatDateTime(inc.createdAt)}
+                    </span>
+                  </div>
+
+                  <div className="row-right">
+                    <StatusBadge status={inc.status} />
+                    <div className="row-assignee">
+                      {inc.assignee ? (
+                        <>
+                          <Avatar name={inc.assignee.name} size="xs" />
+                          <span>{inc.assignee.name}</span>
+                        </>
+                      ) : (
+                        <span className="unassigned-label">Unassigned</span>
+                      )}
+                    </div>
+                    {inc.status === "Open" ? (
+                      <button
+                        type="button"
+                        className="btn btn-ack btn-xs"
+                        onClick={() => handleQuickAck(inc.id)}
+                        disabled={ackingId === inc.id}
+                      >
+                        {ackingId === inc.id ? "Acking…" : "Acknowledge"}
+                      </button>
+                    ) : (
+                      <Link
+                        className="btn btn-ghost btn-xs row-open-link"
+                        to={`/incidents/${inc.id}`}
+                      >
+                        Open
+                      </Link>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : (
+        <section className="kanban-grid" aria-label="Incident board">
+          {BOARD_COLUMNS.map((col) => {
+            const items = visibleIncidents.filter(
+              (inc) => inc.status === col.status,
+            );
+            return (
+              <div key={col.status} className={`kanban-col ${col.cls}`}>
+                <header className="kanban-head">
+                  <span className="kanban-dot" aria-hidden="true" />
+                  <h2>{col.label}</h2>
+                  <span className="kanban-count tabular">{items.length}</span>
+                </header>
+
+                <div className="kanban-cards">
+                  {items.length === 0 ? (
+                    <div className="kanban-empty">No {col.label.toLowerCase()} incidents</div>
+                  ) : (
+                    items.map((inc) => (
+                      <article
+                        key={inc.id}
+                        className={`kanban-card row-sev-${inc.severity.toLowerCase()}`}
+                      >
+                        <div className="kc-top">
+                          <span className="row-id mono">{shortId(inc.id)}</span>
+                          <SeverityBadge severity={inc.severity} />
+                        </div>
+                        <Link className="kc-title" to={`/incidents/${inc.id}`}>
+                          {inc.title}
+                        </Link>
+                        <div className="kc-tags">
+                          <span className="service-chip mono">{inc.service}</span>
+                        </div>
+                        <div className="kc-foot">
+                          <div className="kc-owner">
+                            {inc.assignee ? (
+                              <>
+                                <Avatar name={inc.assignee.name} size="xs" />
+                                <span>{inc.assignee.name}</span>
+                              </>
+                            ) : (
+                              <span className="unassigned-label">Unassigned</span>
+                            )}
+                          </div>
+                          <span className="row-time tabular">
+                            {formatRelativeTime(inc.createdAt)}
+                          </span>
+                        </div>
+                        {inc.status === "Open" && (
+                          <button
+                            type="button"
+                            className="btn btn-ack btn-xs btn-block kc-ack"
+                            onClick={() => handleQuickAck(inc.id)}
+                            disabled={ackingId === inc.id}
+                          >
+                            {ackingId === inc.id ? "Acknowledging…" : "Acknowledge"}
+                          </button>
+                        )}
+                      </article>
+                    ))
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      )}
     </div>
   );
 }

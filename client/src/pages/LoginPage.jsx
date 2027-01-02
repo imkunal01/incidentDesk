@@ -1,7 +1,91 @@
 import { useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { fieldErrorsMap } from "../api/client.js";
+import {
+  IconActivity,
+  IconArrowRight,
+  IconCheckCircle,
+  IconEye,
+  IconEyeOff,
+  IconShield,
+  IconZap,
+  LogoMark,
+} from "../components/Icons.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
+
+function AuthShowcase() {
+  return (
+    <aside className="auth-showcase" aria-hidden="true">
+      <div className="showcase-grid" />
+      <Link className="showcase-brand" to="/health" tabIndex={-1}>
+        <span className="sidebar-logo">
+          <LogoMark size={19} />
+        </span>
+        <span className="showcase-brand-name">IncidentDesk</span>
+      </Link>
+
+      <div className="showcase-body">
+        <p className="showcase-eyebrow">INCIDENT COMMAND WORKBENCH</p>
+        <h2>Calm, traceable response when production breaks.</h2>
+        <p className="showcase-copy">
+          Track every incident from alert to resolution with atomic status
+          transitions, role-aware controls, and a tamper-evident audit timeline.
+        </p>
+
+        <div className="showcase-preview">
+          <div className="preview-head">
+            <span className="preview-id">INC-08421</span>
+            <span className="preview-sev">SEV1</span>
+            <span className="preview-service">payments</span>
+            <span className="preview-status">
+              <i /> Acknowledged
+            </span>
+          </div>
+          <p className="preview-title">Checkout latency spike in us-east-1</p>
+          <div className="preview-timeline">
+            <div className="pt-row">
+              <span className="pt-dot pt-created" />
+              <span>Reported by Maya Chen</span>
+              <span className="pt-time">11:02</span>
+            </div>
+            <div className="pt-row">
+              <span className="pt-dot pt-ack" />
+              <span>Acknowledged by Alex Rivera</span>
+              <span className="pt-time">11:04</span>
+            </div>
+            <div className="pt-row pt-muted">
+              <span className="pt-dot pt-res" />
+              <span>Awaiting resolution…</span>
+              <span className="pt-time">MTTR live</span>
+            </div>
+          </div>
+        </div>
+
+        <ul className="showcase-features">
+          <li>
+            <IconZap size={15} />
+            <span>Atomic MongoDB transitions prevent race conditions</span>
+          </li>
+          <li>
+            <IconShield size={15} />
+            <span>Role-scoped resolution &amp; admin reassignment</span>
+          </li>
+          <li>
+            <IconCheckCircle size={15} />
+            <span>Live MTTR &amp; open severity analytics</span>
+          </li>
+        </ul>
+      </div>
+
+      <div className="showcase-foot">
+        <Link to="/health" className="showcase-health-link" tabIndex={-1}>
+          <IconActivity size={14} />
+          <span>View public service status</span>
+        </Link>
+      </div>
+    </aside>
+  );
+}
 
 export default function LoginPage() {
   const { login, isAuthenticated, loading } = useAuth();
@@ -11,6 +95,7 @@ export default function LoginPage() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
@@ -37,25 +122,27 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="auth-shell">
-      <div className="auth-topbar">
-        <Link className="brand" to="/health" aria-label="IncidentDesk service health">
-          <span className="brand-mark" aria-hidden="true">i</span>
-          <span>
-            incident<span className="brand-accent">desk</span>
-          </span>
-        </Link>
-        <Link className="auth-health-link" to="/health">
-          Service status
-        </Link>
-      </div>
+    <div className="auth-layout">
+      <AuthShowcase />
 
-      <main className="auth-main">
-        <section className="auth-card" aria-labelledby="login-heading">
-          <p className="eyebrow">SIGN IN</p>
-          <h1 id="login-heading">Welcome back</h1>
+      <main className="auth-panel">
+        <div className="auth-mobile-brand">
+          <Link className="auth-mobile-logo" to="/health">
+            <span className="sidebar-logo">
+              <LogoMark size={18} />
+            </span>
+            <span>IncidentDesk</span>
+          </Link>
+          <Link className="auth-mobile-status" to="/health">
+            Status
+          </Link>
+        </div>
+
+        <section className="auth-form-wrap" aria-labelledby="login-heading">
+          <p className="eyebrow">WELCOME BACK</p>
+          <h1 id="login-heading">Sign in to your workspace</h1>
           <p className="auth-subtitle">
-            Sign in to triage, acknowledge, and resolve production incidents.
+            Enter your credentials to access the incident command center.
           </p>
 
           {error && (
@@ -66,7 +153,7 @@ export default function LoginPage() {
 
           <form className="form-stack" onSubmit={handleSubmit} noValidate>
             <div className="field">
-              <label htmlFor="login-email">Email</label>
+              <label htmlFor="login-email">Work email</label>
               <input
                 id="login-email"
                 type="email"
@@ -83,15 +170,25 @@ export default function LoginPage() {
 
             <div className="field">
               <label htmlFor="login-password">Password</label>
-              <input
-                id="login-password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your password"
-                required
-              />
+              <div className="password-wrap">
+                <input
+                  id="login-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                  required
+                />
+                <button
+                  type="button"
+                  className="password-toggle"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? <IconEyeOff size={16} /> : <IconEye size={16} />}
+                </button>
+              </div>
               {fieldErrors.password && (
                 <p className="field-error">{fieldErrors.password}</p>
               )}
@@ -99,15 +196,16 @@ export default function LoginPage() {
 
             <button
               type="submit"
-              className="btn btn-primary btn-block"
+              className="btn btn-primary btn-block btn-lg"
               disabled={submitting}
             >
-              {submitting ? "Signing in…" : "Sign in"}
+              <span>{submitting ? "Signing in…" : "Sign in"}</span>
+              {!submitting && <IconArrowRight size={16} />}
             </button>
           </form>
 
           <p className="auth-switch">
-            New to IncidentDesk?{" "}
+            Don&apos;t have an account?{" "}
             <Link to="/signup">Create an engineer account</Link>
           </p>
         </section>

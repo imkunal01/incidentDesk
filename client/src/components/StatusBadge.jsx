@@ -1,8 +1,8 @@
 export function StatusBadge({ status }) {
   const slug = String(status || "").toLowerCase();
   return (
-    <span className={`pill status-pill status-${slug}`}>
-      <span className="pill-dot" aria-hidden="true" />
+    <span className={`badge badge-status badge-status-${slug}`}>
+      <span className="badge-dot" aria-hidden="true" />
       {status}
     </span>
   );
@@ -11,16 +11,21 @@ export function StatusBadge({ status }) {
 export function SeverityBadge({ severity }) {
   const slug = String(severity || "").toLowerCase();
   return (
-    <span className={`pill severity-pill severity-${slug}`}>
+    <span className={`badge badge-severity badge-sev-${slug}`}>
+      <span className="sev-bars" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </span>
       {severity}
     </span>
   );
 }
 
-export function RoleBadge({ role }) {
+export function RoleBadge({ role, subtle = false }) {
   const slug = String(role || "").toLowerCase();
   return (
-    <span className={`role-chip role-${slug}`}>
+    <span className={`role-badge role-${slug}${subtle ? " is-subtle" : ""}`}>
       {role}
     </span>
   );

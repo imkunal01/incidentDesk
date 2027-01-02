@@ -1,67 +1,98 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import {
+  IconAlertTriangle,
+  IconCheckCircle,
+  IconDatabase,
+  IconRefresh,
+  IconServer,
+  LogoMark,
+} from "../components/Icons.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
+import { formatDateTime } from "../utils/format.js";
 
 export default function HealthPage() {
   const { isAuthenticated } = useAuth();
   const [health, setHealth] = useState({ state: "checking" });
+  const [latencyMs, setLatencyMs] = useState(null);
+  const [checkedAt, setCheckedAt] = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
+
   const apiUrl = import.meta.env.VITE_API_URL;
 
-  useEffect(() => {
-    if (!apiUrl) {
-      setHealth({ state: "error", message: "VITE_API_URL is not configured." });
-      return undefined;
-    }
+  const checkHealth = useCallback(
+    async (signal) => {
+      if (!apiUrl) {
+        setHealth({ state: "error", message: "VITE_API_URL is not configured." });
+        return;
+      }
 
-    const controller = new AbortController();
-
-    fetch(`${apiUrl.replace(/\/$/, "")}/health`, { signal: controller.signal })
-      .then(async (response) => {
+      setRefreshing(true);
+      const t0 = performance.now();
+      try {
+        const response = await fetch(`${apiUrl.replace(/\/$/, "")}/health`, {
+          signal,
+        });
         const data = await response.json();
+        const elapsed = Math.round(performance.now() - t0);
+
         if (!response.ok && !data.services) {
           throw new Error(`Health request failed with status ${response.status}.`);
         }
-        return data;
-      })
-      .then((data) => setHealth({ state: "ready", data }))
-      .catch((error) => {
+
+        setLatencyMs(elapsed);
+        setCheckedAt(new Date().toISOString());
+        setHealth({ state: "ready", data });
+      } catch (error) {
         if (error.name !== "AbortError") {
+          setLatencyMs(null);
+          setCheckedAt(new Date().toISOString());
           setHealth({ state: "error", message: error.message });
         }
-      });
+      } finally {
+        if (!signal?.aborted) {
+          setRefreshing(false);
+        }
+      }
+    },
+    [apiUrl],
+  );
 
+  useEffect(() => {
+    const controller = new AbortController();
+    checkHealth(controller.signal);
     return () => controller.abort();
-  }, [apiUrl]);
+  }, [checkHealth]);
 
   const isHealthy = health.state === "ready" && health.data.status === "ok";
 
   const content = (
-    <>
-      <div className="page-heading">
+    <div className="page-stack">
+      <div className="page-head">
         <div>
-          <p className="eyebrow">OPERATIONS</p>
+          <p className="eyebrow">SYSTEM STATUS</p>
           <h1>Service health</h1>
-          <p className="page-intro">
-            A live overview of the services powering IncidentDesk.
+          <p className="page-subtitle">
+            Live availability checks from the IncidentDesk API and database ping.
           </p>
         </div>
-        {health.state === "ready" && (
-          <div
-            className={`overall-status ${isHealthy ? "is-healthy" : "is-degraded"}`}
-            role="status"
-          >
-            <span className="status-indicator" aria-hidden="true" />
-            {isHealthy ? "All systems operational" : "Service degraded"}
-          </div>
-        )}
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => checkHealth()}
+          disabled={refreshing}
+        >
+          <IconRefresh size={15} className={refreshing ? "spin" : ""} />
+          <span>{refreshing ? "Checking…" : "Run check"}</span>
+        </button>
       </div>
 
       {health.state === "checking" && (
-        <section className="overview-card loading-card" aria-live="polite">
-          <div className="loading-indicator" aria-hidden="true" />
+        <section className="card status-hero" aria-live="polite">
+          <div className="spinner" aria-hidden="true" />
           <div>
-            <h2>Connecting to IncidentDesk</h2>
-            <p>Checking API and database health…</p>
+            <h2>Running live health checks…</h2>
+            <p>Querying API endpoint and MongoDB cluster connectivity.</p>
           </div>
         </section>
       )}
@@ -69,73 +100,70 @@ export default function HealthPage() {
       {health.state === "ready" && (
         <>
           <section
-            className={`overview-card ${isHealthy ? "overview-healthy" : "overview-degraded"}`}
+            className={`card status-hero ${isHealthy ? "is-ok" : "is-degraded"}`}
             aria-live="polite"
           >
-            <div className="overview-orbit" aria-hidden="true">
-              <span className="orbit-core" />
-              <span className="orbit-ring orbit-ring-outer" />
-              <span className="orbit-ring orbit-ring-inner" />
-            </div>
-            <div className="overview-copy">
-              <p className="eyebrow">CURRENT SYSTEM STATUS</p>
+            <span className="status-hero-icon">
+              {isHealthy ? (
+                <IconCheckCircle size={26} />
+              ) : (
+                <IconAlertTriangle size={26} />
+              )}
+            </span>
+            <div className="status-hero-copy">
               <h2>
                 {isHealthy
-                  ? "Everything is running smoothly."
-                  : "Some services need attention."}
+                  ? "All systems operational"
+                  : "Service degradation detected"}
               </h2>
               <p>
                 {isHealthy
-                  ? "The API and its connected services are responding normally."
-                  : "Review the service details below to see what is affected."}
+                  ? "API server and MongoDB database are responding normally."
+                  : "One or more connected services failed their health ping."}
               </p>
             </div>
-            <span className="overview-status-label">
-              {isHealthy ? "OPERATIONAL" : "DEGRADED"}
-            </span>
+            <div className="status-hero-meta">
+              {latencyMs !== null && (
+                <div className="hero-metric">
+                  <span>Round-trip</span>
+                  <strong className="mono">{latencyMs} ms</strong>
+                </div>
+              )}
+              {checkedAt && (
+                <div className="hero-metric">
+                  <span>Last checked</span>
+                  <strong>{formatDateTime(checkedAt)}</strong>
+                </div>
+              )}
+            </div>
           </section>
 
-          <div className="section-heading">
-            <div>
-              <h2>Connected services</h2>
-              <p>Health checks from the IncidentDesk API.</p>
-            </div>
-            <span className="service-count">
-              {Object.keys(health.data.services).length} SERVICES
-            </span>
-          </div>
-          <section className="service-grid" aria-label="Connected service health">
+          <section className="service-cards" aria-label="Connected services">
             {Object.entries(health.data.services).map(([service, status]) => {
               const healthy = status === "healthy";
-              const serviceName =
-                service === "mongodb" ? "MongoDB" : service.toUpperCase();
+              const isDb = service === "mongodb";
               return (
-                <article className="service-card" key={service}>
-                  <div className="service-card-heading">
-                    <span
-                      className={`service-icon service-icon-${service}`}
-                      aria-hidden="true"
-                    >
-                      {service === "mongodb" ? "DB" : "API"}
+                <article key={service} className="card service-tile">
+                  <div className="service-tile-head">
+                    <span className={`service-tile-icon ${isDb ? "is-db" : "is-api"}`}>
+                      {isDb ? <IconDatabase size={20} /> : <IconServer size={20} />}
                     </span>
                     <span
-                      className={`service-badge ${healthy ? "is-healthy" : "is-unhealthy"}`}
+                      className={`badge ${healthy ? "badge-ok" : "badge-err"}`}
                     >
-                      <span className="status-indicator" aria-hidden="true" />
+                      <span className="badge-dot" aria-hidden="true" />
                       {healthy ? "Healthy" : "Unhealthy"}
                     </span>
                   </div>
-                  <h3>{serviceName}</h3>
-                  <p className="service-description">
-                    {service === "mongodb"
-                      ? "Incident data storage"
-                      : "Application programming interface"}
+                  <h3>{isDb ? "MongoDB Database" : "IncidentDesk API"}</h3>
+                  <p>
+                    {isDb
+                      ? "Primary document store verified via active { ping: 1 } command."
+                      : "Express REST service handling auth, incidents, transitions, and metrics."}
                   </p>
-                  <div className="service-card-footer">
-                    <span>Service status</span>
-                    <span
-                      className={`service-state ${healthy ? "text-healthy" : "text-unhealthy"}`}
-                    >
+                  <div className="service-tile-foot">
+                    <span>Endpoint state</span>
+                    <span className={`mono ${healthy ? "text-ok" : "text-err"}`}>
                       {status}
                     </span>
                   </div>
@@ -147,18 +175,21 @@ export default function HealthPage() {
       )}
 
       {health.state === "error" && (
-        <section className="error-card" role="alert">
-          <span className="error-icon" aria-hidden="true">!</span>
-          <div>
-            <h2>Unable to load service health</h2>
+        <section className="card status-hero is-degraded" role="alert">
+          <span className="status-hero-icon">
+            <IconAlertTriangle size={26} />
+          </span>
+          <div className="status-hero-copy">
+            <h2>Unable to reach IncidentDesk API</h2>
             <p>{health.message}</p>
-            <p className="error-hint">
-              Check that the API is running and the client API URL is configured.
+            <p className="muted-note">
+              Confirm the backend server is running and <code>VITE_API_URL</code>{" "}
+              is configured correctly.
             </p>
           </div>
         </section>
       )}
-    </>
+    </div>
   );
 
   if (isAuthenticated) {
@@ -166,37 +197,24 @@ export default function HealthPage() {
   }
 
   return (
-    <div className="app-shell">
-      <header className="topbar">
-        <Link className="brand" to="/" aria-label="IncidentDesk home">
-          <span className="brand-mark" aria-hidden="true">i</span>
-          <span>
-            incident<span className="brand-accent">desk</span>
+    <div className="public-shell">
+      <header className="public-topbar">
+        <Link className="public-brand" to="/health">
+          <span className="sidebar-logo">
+            <LogoMark size={18} />
           </span>
+          <span>IncidentDesk</span>
         </Link>
-        <div className="topbar-context">
-          <span className="context-dot" aria-hidden="true" />
-          System overview
-        </div>
-        <div className="topbar-auth-links">
+        <div className="public-actions">
           <Link className="btn btn-ghost btn-sm" to="/login">
             Sign in
           </Link>
           <Link className="btn btn-primary btn-sm" to="/signup">
-            Sign up
+            Create account
           </Link>
         </div>
       </header>
-
-      <main className="page-content">
-        {content}
-        <footer className="page-footer">
-          <span>
-            <span className="footer-mark" aria-hidden="true">i</span> IncidentDesk
-          </span>
-          <span>Service health overview</span>
-        </footer>
-      </main>
+      <main className="public-main">{content}</main>
     </div>
   );
 }
