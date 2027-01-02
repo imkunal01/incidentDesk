@@ -4,13 +4,26 @@ This is the single authoritative factual log of substantive AI-assisted work in 
 
 ## Current implementation snapshot (2027-01-02)
 
-All roadmap phases (0–5) are implemented:
+All roadmap phases (0–5), the Incident Command Workbench UI refresh, and the fresh-start reset are implemented:
 
-- **Server:** Express API (`server/src/app.js`, `server/src/server.js`) with startup `JWT_SECRET` check, MongoDB/Mongoose `^9.14.2`, `GET /api/health` (active DB ping, `200`/`503`), Winston/Morgan/Chalk request logging using route templates only, centralized error middleware (including JWT and invalid-JSON mapping), `User` and `Incident` models with indexes and `timeline` subdocuments, auth routes (`/api/auth/register`, `/api/auth/login`, `/api/auth/me`), idempotent admin seed script (`npm run seed`), incident CRUD + atomic `findOneAndUpdate` lifecycle endpoints (`acknowledge`, `resolve`, `assign`), admin-only `GET /api/users`, and MongoDB `$facet` aggregation stats endpoint (`GET /api/stats`) with validated query filters (`status`, `severity`, `service`).
-- **Client:** React 18 + React Router + Vite application preserving the light SaaS design system with `AuthContext`, `ProtectedRoute`, `LoginPage`, `SignupPage`, `DashboardPage` (open severity KPI cards, MTTR, status strip, live filters), `IncidentListPage`, `CreateIncidentPage`, `IncidentDetailPage` (role/state-aware Acknowledge/Resolve/Reassign actions and chronological timeline), and public `HealthPage` (`/health`).
-- **Tests, build & docs:** Six Jest + Supertest suites (`30` tests total) pass against `MONGO_URI_TEST` (`incidentdesk_test`), `npm run seed` is verified idempotent across two runs, `client` production build succeeds, `npm audit --audit-level=moderate` reports `0 vulnerabilities` in both `server/` and `client/`, and root `README.md` documents setup, API contract, role matrix, and design decisions.
+- **Server:** Express API (`server/src/app.js`, `server/src/server.js`) with startup `JWT_SECRET` check, MongoDB/Mongoose `^9.14.2` targeting `incidentdesk`, `GET /api/health` (active DB ping, `200`/`503`), Winston/Morgan/Chalk request logging using route templates only, centralized error middleware (including JWT and invalid-JSON mapping), `User` and `Incident` models with indexes and `timeline` subdocuments, auth routes (`/api/auth/register`, `/api/auth/login`, `/api/auth/me`), incident CRUD + atomic `findOneAndUpdate` lifecycle endpoints (`acknowledge`, `resolve`, `assign`), admin-only `GET /api/users`, and MongoDB `$facet` aggregation stats endpoint (`GET /api/stats`) with validated query filters (`status`, `severity`, `service`). The earlier `seed.js` script and `MONGO_URI_TEST` / `ADMIN_*` / `ENGINEER_*` env vars were removed during the fresh-start reset; the `incidentdesk` DB starts with two demo accounts (`Demo Admin` and `Demo Engineer`).
+- **Client:** React 18 + React Router + Vite **Incident Command Workbench** UI (zero added UI/icon/chart dependencies) with dark command sidebar (`Layout.jsx`, live open-count badge, `N` shortcut), split-screen auth (`LoginPage.jsx` with built-in Quick Demo Access cards and `SignupPage.jsx`), `DashboardPage.jsx` (SEV1 alert banner, KPI bento cards, lifecycle/service charts, search, inline `Acknowledge`), `IncidentListPage.jsx` (List & Kanban Board toggle), `CreateIncidentPage.jsx` (service chips, severity tiles, live card preview), `IncidentDetailPage.jsx` (copyable ID, 3-step lifecycle stepper, command bar, inspector, iconized audit timeline), and public `HealthPage.jsx` (`/health`).
+- **Tests, build & docs:** `tests/requestLogging.test.js` runs standalone (`4/4` passing); the 5 DB-backed suites (`health`, `auth`, `incidents`, `transitions`, `stats`) passed `30/30` total before `MONGO_URI_TEST` was removed and are currently disabled in `server/tests/setup.js` until `MONGO_URI_TEST` is re-configured. `client` production build succeeds, `npm audit --audit-level=moderate` reports `0 vulnerabilities` in both `server/` and `client/`, and root `README.md` documents setup, demo accounts, API contract, role matrix, and design decisions.
 
 ## Recorded work
+
+### 2027-01-02 — Fresh DB reset, remove seed/test-DB env vars, add built-in demo accounts (Antigravity)
+
+- **Tool:** Antigravity (not Code0).
+- **Task:** Reset all databases, remove the seed script and `MONGO_URI_TEST` / `ADMIN_*` / `ENGINEER_*` / `VITE_DEMO_*` env vars, create fresh demo Admin and Engineer accounts in `incidentdesk`, and surface their demo credentials directly on `/login`.
+- **What was done:**
+  - Dropped `incidentdesk`, `test`, and `incidentdesk_test`; inserted `Demo Admin` (`admin@incidentdesk.dev`) and `Demo Engineer` (`engineer@incidentdesk.dev`) directly into `incidentdesk.users` with a unique `email` index.
+  - Deleted `server/src/scripts/seed.js`, removed `"seed"` from `server/package.json`, removed `MONGO_URI_TEST` / `ADMIN_*` / `ENGINEER_*` from `server/.env` and `server/.env.example`, and removed `VITE_DEMO_*` from `client/.env` and `client/.env.example`.
+  - Updated `client/src/pages/LoginPage.jsx` **Quick Demo Access** cards to show the two demo credentials and provide one-click sign-in without `VITE_DEMO_*` env vars.
+  - Updated `server/tests/setup.js` with an explicit message disabling DB-backed suites until `MONGO_URI_TEST` is re-configured.
+  - Updated `README.md`, `docs/PROGRESS.md`, and `dev-records/CURRENT.md`.
+- **Outcome:** Fresh `incidentdesk` DB holds only the 2 demo users; client build and standalone request-logging tests passed; DB-backed suites are disabled until `MONGO_URI_TEST` is set again.
+- **What I verified:**
 
 ### 2027-01-02 — Optional Demo Access login panel and engineer seed (Antigravity)
 
@@ -94,4 +107,4 @@ All roadmap phases (0–5) are implemented:
 
 ## Historical note
 
-Earlier Code0 task metadata (`.code0/tasks/6b34d4a01e966c2ba1d8ce92.md`) also contains a merge conflict marker on the Phase 0 checkbox line; it was left untouched as tool-managed metadata. Historical entries above reflect what was actually implemented at each date.
+Earlier Code0 task metadata (`.code0/tasks/6b34d4a01e966c2ba1d8ce92.md`) previously contained a merge conflict marker on the Phase 0 checkbox line; it was resolved when `origin/main` was merged into `feat-Kunal` in commit `97e7c2c`. Unnecessary local and remote branches were deleted so only `main` and `feat-Kunal` remain. Historical entries above reflect what was actually implemented at each date.

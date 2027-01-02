@@ -4,6 +4,19 @@ Updated at the end of every phase.
 
 ---
 
+## Fresh Start — DB Reset, Seed & Test-DB Env Removal, Built-in Demo Accounts (Complete)
+
+- **Status:** Complete (2027-01-02).
+- **What was done:**
+  - Dropped `incidentdesk`, `test`, and `incidentdesk_test` databases for a clean cluster reset, then inserted two dedicated demo accounts directly in `incidentdesk.users` (with unique `email` index): `Demo Admin` (`admin@incidentdesk.dev`) and `Demo Engineer` (`engineer@incidentdesk.dev`).
+  - Removed `server/src/scripts/seed.js`, the `seed` npm script in `server/package.json`, `MONGO_URI_TEST` / `ADMIN_*` / `ENGINEER_*` from `server/.env` and `server/.env.example`, and `VITE_DEMO_*` from `client/.env` and `client/.env.example`.
+  - Updated `client/src/pages/LoginPage.jsx` **Quick Demo Access** panel to display the two dedicated demo credentials with one-click sign-in directly (no `VITE_DEMO_*` env vars required).
+  - Updated `server/tests/setup.js` so DB-backed suites cleanly fail with an explicit disabled message unless `MONGO_URI_TEST` is re-configured.
+  - Updated `README.md`, `docs/CODE0_LOG.md`, and `dev-records/CURRENT.md`.
+- **Verification:** Database reset & demo user creation confirmed in `incidentdesk.users`; `client` production build passed; standalone `requestLogging.test.js` passed (4/4); DB-backed Jest suites disabled until `MONGO_URI_TEST` is re-configured.
+
+---
+
 ## Recruiter Demo Quick Login & Optional Engineer Seed (Complete)
 
 - **Status:** Complete (2027-01-02).

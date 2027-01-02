@@ -5,7 +5,6 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "seed": "node src/scripts/seed.js",
     "test": "jest"
   },
   "jest": {
